@@ -5,7 +5,7 @@
 
 ## Скачать
 
-Готовый exe лежит в **[последнем релизе](https://github.com/lAstronautl/Twitch-chat-DeerZanozksa/releases/latest)** — файл `TwitchChat-<версия>-portable.exe`. Установка не нужна, просто запустите.
+Готовый exe лежит в **[последнем релизе](https://github.com/lAstronautl/Twitch-chat-DeerZanozksa/releases/latest)**
 
 Exe не подписан цифровой подписью, поэтому Windows SmartScreen может предупредить при первом запуске: «Подробнее» → «Выполнить в любом случае».
 
@@ -31,12 +31,6 @@ Exe не подписан цифровой подписью, поэтому Wind
 npm install
 npm start
 ```
-
-## Автосборка
-
-При каждом push в ветку `main` GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)) собирает exe на Windows и публикует его релизом. Ход сборки — во вкладке [Actions](https://github.com/lAstronautl/Twitch-chat-DeerZanozksa/actions).
-
-Версия повышается сама: первые две цифры берутся из `version` в `package.json`, а последняя растёт на единицу с каждым push (2.5.2 → 2.5.3 → 2.5.4…). Для крупного обновления поменяйте в `package.json`, например, на `2.6.0` — счёт продолжится с `2.6.0`.
 
 ## Лицензия
 
