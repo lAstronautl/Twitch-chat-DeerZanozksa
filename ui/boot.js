@@ -1,0 +1,58 @@
+const THEME_CYCLE = ['transparent', 'cute', 'cyber', 'glass', 'glass2', 'term', 'gothic', 'mini', 'ss13', 'custom'];
+
+function handleCommand(command) {
+  if (command === 'hide') {
+    bodyClasses.toggle('hid');
+  } else if (command === 'clear') {
+    chat.innerHTML = '';
+  } else if (command === 'disconnect') {
+    disconnect();
+  } else if (command === 'connect') {
+    connect();
+  } else if (command === 'demo') {
+    startDemo();
+  } else if (command === 'theme') {
+    S.theme = THEME_CYCLE[(THEME_CYCLE.indexOf(S.theme) + 1) % THEME_CYCLE.length];
+    save();
+    apply();
+  }
+}
+
+const OBS_RECONNECT_DELAY = 1000;
+let obsReconnectTimer;
+
+function handleConfigChange(change) {
+  const { lang, channel } = S;
+  Object.assign(S, change);
+  if (S.lang !== lang) {
+    location.reload();
+    return;
+  }
+  if (CTL) syncControl();
+  apply();
+  if (OBS && !ALERTS && S.channel !== channel) {
+    clearTimeout(obsReconnectTimer);
+    obsReconnectTimer = setTimeout(connect, OBS_RECONNECT_DELAY);
+  }
+}
+
+api.onCmd(handleCommand);
+api.onCfg(handleConfigChange);
+
+if (CTL) {
+  buildControl();
+}
+apply();
+
+if (ALERTS) {
+  api.onAlert(showAlert);
+  if (!OBS) {
+    api.onAuth(startEventSub);
+    startEventSub();
+    setInterval(startEventSub, EVENTSUB_REFRESH_INTERVAL);
+  }
+} else if (!CTL) {
+  if (S.channel) connect();
+  else if (!OBS) startDemo();
+  if (OVERLAY) startDonations();
+}
