@@ -8,6 +8,7 @@ const ICONS = {
   chat: svg('<path d="M4 4h16v12H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'),
   look: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
   alerts: svg('<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'),
+  tippy: svg('<circle cx="12" cy="8" r="4"/><path d="M8 7c-2-1-3-3-1-4M16 7c2-1 3-3 1-4"/><path d="M6 21c0-4 3-7 6-7s6 3 6 7"/>'),
   ss13: svg('<path d="M5 12a7 7 0 0 1 14 0"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="12" r="1"/><path d="M12 13v8M9 21h6"/>'),
   obs: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>'),
   settings: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
@@ -24,6 +25,7 @@ const TABS = [
   ['chat', L('Чат')],
   ['look', L('Внешний вид')],
   ['alerts', L('Оповещения')],
+  ['tippy', L('Типпи')],
   ['ss13', 'SS13'],
   ['obs', 'OBS'],
   ['settings', L('Настройки')]
@@ -50,7 +52,7 @@ const ALERT_STYLE_NAMES = {
   theme: L('Как тема чата')
 };
 
-const FONTS = ['Inter', 'Segoe UI', 'Quicksand', 'Rajdhani', 'Share Tech Mono', 'Cinzel', 'Verdana', 'Georgia', 'Consolas', 'Comic Sans MS'];
+const FONTS = ['Inter', 'Press Start 2P', 'Segoe UI', 'Quicksand', 'Rajdhani', 'Share Tech Mono', 'Cinzel', 'Verdana', 'Georgia', 'Consolas', 'Comic Sans MS'];
 
 const THEME_KEYS = ['cv', 'pbo', 'fs', 'font', 'tc', 'bg', 'bgo', 'ac', 'rad', 'bw', 'ncol', 'css', 'gfps', 'gblur', 'glens', 'gtint'];
 const ALERT_STYLE_KEYS = ['ab_bg', 'ab_bgo', 'ab_bd', 'ab_tc', 'ab_uc', 'ab_rad', 'ab_bw', 'ab_font', 'ab_icon', 'acss'];
@@ -609,6 +611,57 @@ function renderSs13() {
   renderSsCheat();
 }
 
+const TIPPY_SAMPLE = 'Привет! Похоже, вы пытаетесь провести стрим. Вам помочь?';
+let tippyPreview = null;
+
+function tippyPage() {
+  const roles = [
+    ['tp_r_all', L('Все зрители')],
+    ['tp_r_sub', L('Подписчики')],
+    ['tp_r_vip', 'VIP'],
+    ['tp_r_mod', L('Модераторы')],
+    ['tp_r_bc', L('Стример')]
+  ];
+  return `<div class="cols">
+    <div class="col">
+      ${card(
+        L('Типпи'),
+        `<p class="hint">${L('Клоун Типпи из StarHorizon: зритель пишет в чат команду с текстом, Типпи вразвалочку выходит из-за края экрана и говорит это в облачке, как в игре. Несколько сообщений идут по очереди.')}</p>
+        <label class="row"><span>${L('Окно Типпи поверх экрана')}</span><input type="checkbox" class="switch" id="sw-tippy"></label>
+        <p class="hint">${L('Окно на весь монитор с чатом, клики проходят сквозь него. Для зрителей стрима добавьте источник «Типпи» со вкладки OBS.')}</p>
+        <label class="field"><span>${L('Текст для теста')}</span><input type="text" id="tp-test-text" placeholder="${esc(L(TIPPY_SAMPLE))}"></label>
+        <button class="btn wide" id="tp-test">${L('Показать тест на экране и в OBS')}</button>`
+      )}
+      ${card(
+        L('Команда в чате'),
+        textField('tp_cmd', L('Команда (несколько — через запятую)'), '!типпи, !tippy') +
+          `<p class="hint">${L('Пример: «!типпи всем привет» — Типпи скажет «всем привет».')}</p>
+          <div class="field"><span>${L('Кто может вызывать')}</span></div>` +
+          roles.map(([key, label]) => check(key, label)).join('') +
+          slider('tp_cd', L('Пауза между любыми вызовами'), 0, 600, L('сек.')) +
+          slider('tp_ucd', L('Пауза для одного зрителя'), 0, 1800, L('сек.')) +
+          slider('tp_max', L('Максимальная длина текста'), 20, 500) +
+          `<p class="hint">${L('Стример и модераторы вызывают без пауз.')}</p>`
+      )}
+      ${card(
+        L('Облачко и звук'),
+        check('tp_nick', L('Показывать ник зрителя в облачке')) +
+          toggle('tp_snd', L('Звук шагов клоуна')) +
+          slider('tp_vol', L('Громкость'), 0, 100, '%')
+      )}
+      <p class="hint">${L('Спрайт клоуна, звуки шагов и фон облачка взяты из StarHorizon (Space Station 14), лицензия CC-BY-SA 3.0.')}</p>
+    </div>
+    <div class="col">
+      ${card(
+        L('Предпросмотр'),
+        `<div class="tp-preview" id="tp-preview"></div>
+        <button class="btn ghost wide" id="tp-preview-play">▶ ${L('Проиграть здесь')}</button>`,
+        'data-grow'
+      )}
+    </div>
+  </div>`;
+}
+
 function obsPage() {
   const source = (id, icon, title, size) =>
     `<div class="obs-src">
@@ -624,7 +677,8 @@ function obsPage() {
       L('Добавьте источники в OBS Studio'),
       `<p class="hint">${L('В OBS: Источники → + → Браузер, вставьте адрес. У источника оповещений включите «Управлять звуком через OBS», чтобы зрители слышали звуки.')}</p>` +
         source('obs-chat', ICONS.twitch, `1. ${L('Источник: Чат')}`, '520 × 700') +
-        source('obs-alerts', ICONS.alerts, `2. ${L('Источник: Оповещения')}`, '580 × 340')
+        source('obs-alerts', ICONS.alerts, `2. ${L('Источник: Оповещения')}`, '580 × 340') +
+        source('obs-tippy', ICONS.tippy, `3. ${L('Источник: Типпи')}`, L('как у сцены, например 1920 × 1080'))
     )}
     ${card(
       `<i class="hico">${ICONS.info}</i>${L('Важно')}`,
@@ -646,6 +700,15 @@ function settingsPage() {
           check('trayStart', L('Запускать свёрнутым в трей'))
       )}
       ${card(
+        L('Обновления'),
+        toggle('upAuto', L('Проверять обновления автоматически')) +
+          `<p class="hint" id="up-status"></p>
+          <div class="btns">
+            <button class="btn ghost" id="up-check">${L('Проверить сейчас')}</button>
+            <button class="btn ghost" id="news-open">${L('Что нового')}</button>
+          </div>`
+      )}
+      ${card(
         L('Импорт / экспорт настроек'),
         `<button class="btn ghost wide" id="btn-export">${ICONS.download}${L('Экспорт настроек')}</button>
         <button class="btn ghost wide" id="btn-import">${ICONS.upload}${L('Импорт настроек')}</button>`
@@ -661,6 +724,7 @@ function settingsPage() {
           state(L('Вход Twitch'), 'st-login') +
           state('DonationAlerts', 'st-da') +
           state(L('Версия приложения'), 'st-ver') +
+          state(L('Обновления'), 'st-up') +
           state(L('Локальный сервер'), 'st-server') +
           state(L('Порт сервера'), 'st-port')
       )}
@@ -713,7 +777,7 @@ function buildControl() {
   $('tabs').innerHTML = TABS.map(
     ([id, title], index) => `<button class="tab${index ? '' : ' on'}" data-tab="${id}">${ICONS[id]}<span>${title}</span></button>`
   ).join('');
-  const pages = { main: mainPage, chat: chatPage, look: lookPage, alerts: alertsPage, ss13: ss13Page, obs: obsPage, settings: settingsPage };
+  const pages = { main: mainPage, chat: chatPage, look: lookPage, alerts: alertsPage, tippy: tippyPage, ss13: ss13Page, obs: obsPage, settings: settingsPage };
   $('pages').innerHTML = TABS.map(
     ([id], index) => `<section class="page" data-page="${id}"${index ? ' hidden' : ''}>${pages[id]()}</section>`
   ).join('');
@@ -727,7 +791,156 @@ function buildControl() {
   loadDynamicState();
 }
 
+/* ---------- what's new & updates ---------- */
+
+const WELCOME_POINTS = [
+  'Чат поверх игры: 10 тем, фильтры, подсветка слов, несколько каналов.',
+  'Оповещения о подписках, рейдах, битах, фолловерах и донатах DonationAlerts.',
+  'Ссылки для OBS — вкладка «OBS».',
+  'Клоун Типпи из StarHorizon по команде из чата — вкладка «Типпи».',
+  'Программа сама проверяет обновления и предлагает их поставить.'
+];
+
+let changelog = { versions: [], version: '', firstRun: false };
+let updateState = { status: 'idle' };
+let updatePromptShownFor = '';
+
+function versionAbove(candidate, base) {
+  const a = String(candidate).split('.').map(Number);
+  const b = String(base || '0.0.0').split('.').map(Number);
+  for (let index = 0; index < 3; index += 1) if ((a[index] || 0) !== (b[index] || 0)) return (a[index] || 0) > (b[index] || 0);
+  return false;
+}
+
+function noteList(lines) {
+  const list = createEl('ul', 'notes');
+  for (const line of lines) list.append(createEl('li', '', line));
+  return list;
+}
+
+function showNews(versions, welcome) {
+  const body = $('news-body');
+  body.textContent = '';
+  $('news-title').textContent = welcome ? L('Добро пожаловать в Twitch Chat Overlay!') : L('Что нового');
+  if (welcome) body.append(noteList(WELCOME_POINTS.map((line) => L(line))));
+  for (const entry of versions) {
+    body.append(createEl('h4', '', `${L('Версия')} ${entry.version}${entry.date ? ` · ${entry.date}` : ''}`));
+    body.append(entry.notes && entry.notes.length ? noteList(entry.notes) : createEl('p', 'hint', L('Мелкие исправления.')));
+  }
+  if (!versions.length && !welcome) body.append(createEl('p', 'hint', L('Список изменений появляется в собранной программе.')));
+  $('newsdlg').showModal();
+}
+
+async function loadChangelog() {
+  try {
+    changelog = await api.changelog();
+  } catch {
+    return;
+  }
+  const current = changelog.version;
+  if (!changelog.versions.length || S.lastSeenVersion === current) return;
+  // first start: welcome + this version; after an update: everything newer than the last version seen
+  const fresh = S.lastSeenVersion
+    ? changelog.versions.filter((entry) => versionAbove(entry.version, S.lastSeenVersion) && !versionAbove(entry.version, current))
+    : changelog.versions.filter((entry) => entry.version === current);
+  showNews(fresh.slice(0, 10), changelog.firstRun || !S.lastSeenVersion);
+}
+
+function markNewsSeen() {
+  if (changelog.version && S.lastSeenVersion !== changelog.version) {
+    S.lastSeenVersion = changelog.version;
+    save();
+  }
+}
+
+function updateStatusText(state) {
+  switch (state.status) {
+    case 'dev':
+      return L('Запуск из исходников — обновления выключены.');
+    case 'checking':
+      return L('Проверяю обновления…');
+    case 'latest':
+      return L('Установлена последняя версия.');
+    case 'available':
+      return `${L('Доступна версия')} ${state.latest}.`;
+    case 'downloading':
+      return `${L('Загрузка обновления')}: ${state.percent || 0}%`;
+    case 'ready':
+      return `${L('Версия')} ${state.latest} ${L('загружена — перезапустите программу, чтобы установить.')}`;
+    case 'error':
+      return `${L('Не удалось проверить обновления')}: ${state.error || ''}`;
+    default:
+      return state.mode === 'portable' ? L('Portable-версия: новая версия скачивается вручную.') : L('Проверка ещё не выполнялась.');
+  }
+}
+
+function renderUpdateDialog(state) {
+  const portable = state.mode === 'portable';
+  $('up-title').textContent =
+    state.status === 'ready' ? `${L('Версия')} ${state.latest} ${L('готова к установке')}` : `${L('Доступна новая версия')} ${state.latest}`;
+  const body = $('up-body');
+  body.textContent = '';
+  body.append(createEl('p', 'hint', `${L('Сейчас установлена')} ${state.current}.`));
+  if (state.notes && state.notes.length) body.append(noteList(state.notes.slice(0, 12)));
+  if (portable) body.append(createEl('p', 'hint', L('Это portable-версия: она не умеет обновлять себя. Скачайте установщик — дальше программа будет обновляться сама, настройки сохранятся.')));
+  $('up-progress').hidden = state.status !== 'downloading';
+  $('up-bar').style.width = `${state.percent || 0}%`;
+
+  const buttons = $('up-buttons');
+  buttons.textContent = '';
+  const button = (text, className, action) => {
+    const node = createEl('button', `btn ${className}`, text);
+    node.onclick = action;
+    buttons.append(node);
+  };
+  if (state.status === 'available') {
+    button(L('Пропустить эту версию'), 'ghost', () => {
+      S.upSkip = state.latest;
+      save();
+      $('updlg').close();
+    });
+    button(L('Позже'), 'ghost', () => $('updlg').close());
+    if (portable) {
+      button(L('Открыть страницу'), 'ghost', () => api.updatePage());
+      button(L('Скачать установщик'), '', () => api.updateDownload());
+    } else {
+      button(L('Обновить'), '', () => api.updateDownload());
+    }
+  } else if (state.status === 'downloading') {
+    button(L('Скрыть'), 'ghost', () => $('updlg').close());
+  } else if (state.status === 'ready') {
+    button(L('Позже'), 'ghost', () => $('updlg').close());
+    button(L('Перезапустить и установить'), '', () => api.updateInstall());
+  } else {
+    button(L('Закрыть'), 'ghost', () => $('updlg').close());
+  }  // Enter / Space act on the main action, never on "skip"
+  if (buttons.lastElementChild) buttons.lastElementChild.autofocus = true;
+}
+
+function setUpdateState(state, manual = false) {
+  updateState = state || { status: 'idle' };
+  if ($('up-status')) $('up-status').textContent = updateStatusText(updateState);
+  if ($('st-up')) $('st-up').textContent = updateState.latest && ['available', 'downloading', 'ready'].includes(updateState.status) ? `→ ${updateState.latest}` : updateStatusText(updateState).replace(/\.$/, '');
+  const dialog = $('updlg');
+  if (dialog.open) renderUpdateDialog(updateState);
+  if (updateState.status === 'available' && !dialog.open) {
+    const skipped = S.upSkip === updateState.latest && !manual;
+    if (!skipped && (manual || updatePromptShownFor !== updateState.latest)) {
+      updatePromptShownFor = updateState.latest;
+      renderUpdateDialog(updateState);
+      dialog.showModal();
+    }
+  }
+  if (updateState.status === 'ready' && !dialog.open && manual) {
+    renderUpdateDialog(updateState);
+    dialog.showModal();
+  }
+}
+
 function loadDynamicState() {
+  api.updateState().then((state) => setUpdateState(state));
+  api.onUpdate((state) => setUpdateState(state));
+  loadChangelog();
   api.statusGet().then((status) => controlStatus(status.text || L('Не подключено'), status.state || 'off'));
   api.appInfo().then((info) => {
     appInfo = info;
@@ -737,6 +950,7 @@ function loadDynamicState() {
     const base = `http://127.0.0.1:${info.port}/?obs=`;
     $('obs-chat').value = `${base}chat`;
     $('obs-alerts').value = `${base}alerts`;
+    $('obs-tippy').value = `${base}tippy`;
     renderState();
   });
   api.size().then(([width, height]) => {
@@ -752,7 +966,14 @@ function loadDynamicState() {
   api.onClickThrough(setClickThroughState);
   api.onWinState((maximized) => document.body.classList.toggle('maxed', maximized));
   refreshAlertWindowState();
+  refreshTippyWindowState();
   buildSoundSelect();
+}
+
+function refreshTippyWindowState() {
+  api.tippyWinState().then((open) => {
+    $('sw-tippy').checked = open;
+  });
 }
 
 function refreshAlertWindowState() {
@@ -1012,6 +1233,20 @@ function wireControl() {
     notify(L('Настройки темы сброшены'));
   };
 
+  $('sw-tippy').onchange = async () => {
+    S.tp_on = await api.tippyWin();
+    $('sw-tippy').checked = S.tp_on;
+    save();
+  };
+  $('tp-test').onclick = () => {
+    const text = $('tp-test-text').value.trim() || L(TIPPY_SAMPLE);
+    api.tippyTest({ user: L('Тестовый зритель'), text, segments: [{ t: text }] });
+  };
+  $('tp-preview-play').onclick = () => {
+    if (!tippyPreview) tippyPreview = new TippyStage($('tp-preview'), { scale: 0.75 });
+    const text = $('tp-test-text').value.trim() || L(TIPPY_SAMPLE);
+    tippyPreview.enqueue({ user: L('Тестовый зритель'), text, segments: [{ t: text }] });
+  };
   $('sw-alerts').onchange = async () => {
     S.alertsOn = await api.alertWin();
     $('sw-alerts').checked = S.alertsOn;
@@ -1089,6 +1324,14 @@ function wireControl() {
   };
 
   $('cssdlg-close').onclick = () => $('cssdlg').close();
+  $('news-close').textContent = L('Понятно');
+  $('news-close').onclick = () => $('newsdlg').close();
+  $('newsdlg').addEventListener('close', markNewsSeen);
+  $('news-open').onclick = () => showNews(changelog.versions.slice(0, 10), false);
+  $('up-check').onclick = async () => {
+    $('up-status').textContent = L('Проверяю обновления…');
+    setUpdateState(await api.updateCheck(), true);
+  };
   $('cssdlg-text').addEventListener('input', (event) => {
     S[event.target.dataset.key] = event.target.value;
     save();

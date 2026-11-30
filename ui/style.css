@@ -993,3 +993,57 @@ body.app #drag {
     opacity: 0;
   }
 }
+
+/* ---------- Tippy (StarHorizon clown) ---------- */
+body.tippy-mode #chat,
+body.tippy-mode #drag {
+  display: none !important;
+}
+.tp-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tp-actor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.tp-actor[hidden],
+.tp-bubble[hidden],
+.tp-nick[hidden] {
+  display: none !important;
+}
+.tp-bubble {
+  box-sizing: border-box;
+  max-width: 300px;
+  max-height: 200px;
+  overflow: hidden;
+  padding: 2px 4px;
+  border: 16px solid transparent;
+  border-image: url(tippy/paper.png) 16 fill stretch;
+  color: #000;
+  font: 15px/1.35 'Noto Sans','Segoe UI',Verdana,sans-serif;
+  overflow-wrap: anywhere;
+}
+.tp-nick {
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+.tp-text img.e {
+  height: 1.6em;
+  vertical-align: middle;
+}
+.tp-sprite {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  image-rendering: pixelated;
+  transform-origin: 50% 100%;
+}

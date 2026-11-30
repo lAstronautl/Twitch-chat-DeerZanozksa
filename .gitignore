@@ -2,3 +2,5 @@ node_modules/
 dist/
 error.log
 install-log.txt
+ui/changelog.json
+release-notes.md

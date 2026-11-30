@@ -8,6 +8,7 @@ const {
   Tray,
   Menu,
   nativeImage,
+  Notification,
   shell,
   dialog
 } = require('electron');
@@ -19,6 +20,7 @@ const { createSoundLibrary } = require('./sounds');
 const { createObsServer } = require('./obs-server');
 const { createTwitchAuth } = require('./twitch');
 const { createDonationAlerts } = require('./donationalerts');
+const { createUpdater } = require('./updater');
 
 const UI_DIR = path.join(__dirname, 'ui');
 const UI_PAGE = path.join(UI_DIR, 'index.html');
@@ -35,6 +37,8 @@ process.on('unhandledRejection', log);
 let overlay = null;
 let control = null;
 let alerts = null;
+let tippyWindow = null;
+const TIPPY_TEST_DELAY = 1200;
 let tray = null;
 let config = {};
 let paths = {};
@@ -42,6 +46,9 @@ let sounds = null;
 let obsServer = null;
 let twitch = null;
 let donations = null;
+let updater = null;
+let firstRun = false;
+let updateNotified = '';
 let clickThrough = false;
 let quitting = false;
 let autostartApplied = false;
@@ -183,6 +190,50 @@ function closeAlerts() {
   window.close();
 }
 
+// Tippy walks across the whole monitor the chat is on: a transparent window that never takes clicks.
+function openTippy() {
+  if (isAlive(tippyWindow)) return;
+  const display = isAlive(overlay) ? screen.getDisplayMatching(overlay.getBounds()) : screen.getPrimaryDisplay();
+  const window = new BrowserWindow({
+    ...display.bounds,
+    transparent: true,
+    backgroundColor: '#00000000',
+    frame: false,
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    focusable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    webPreferences
+  });
+  tippyWindow = window;
+  window.setIgnoreMouseEvents(true);
+  window.setAlwaysOnTop(true, 'screen-saver');
+  window.loadFile(UI_PAGE, { query: { tippy: '1' } });
+  window.on('closed', () => {
+    if (tippyWindow === window) tippyWindow = null;
+  });
+}
+
+function toggleTippy() {
+  if (isAlive(tippyWindow)) {
+    const window = tippyWindow;
+    tippyWindow = null;
+    window.close();
+  } else {
+    openTippy();
+  }
+  return isAlive(tippyWindow);
+}
+
+function relayTippy(tip) {
+  obsServer.broadcast('tippy', JSON.stringify(tip));
+  if (!isAlive(tippyWindow)) return false;
+  tippyWindow.webContents.send('tippy', tip);
+  return true;
+}
+
 function toggleAlerts() {
   if (isAlive(alerts)) closeAlerts();
   else openAlerts();
@@ -196,7 +247,7 @@ function showControl() {
 }
 
 function keepOnTop() {
-  for (const window of [overlay, alerts]) {
+  for (const window of [overlay, alerts, tippyWindow]) {
     if (!isAlive(window)) continue;
     window.setAlwaysOnTop(true, 'screen-saver');
     window.moveTop();
@@ -266,7 +317,7 @@ function registerShortcuts() {
 
 function broadcastConfig(json, sender) {
   obsServer.broadcast('cfg', json);
-  for (const window of [overlay, control, alerts]) {
+  for (const window of [overlay, control, alerts, tippyWindow]) {
     if (isAlive(window) && window.webContents !== sender) window.webContents.send('cfg', json);
   }
 }
@@ -400,6 +451,14 @@ function registerAlertIpc() {
   ipcMain.handle('alertWinState', () => isAlive(alerts));
   ipcMain.handle('alert', (_event, alert) => relayAlert(alert) || obsServer.hasAlertViewer());
   ipcMain.on('alertFwd', (_event, alert) => obsServer.broadcast('alert', JSON.stringify(alert)));
+  ipcMain.on('tippy', (_event, tip) => relayTippy(tip));
+  ipcMain.on('tippyTest', (_event, tip) => {
+    if (relayTippy(tip) || obsServer.hasViewer('tippy')) return;
+    openTippy();
+    setTimeout(() => relayTippy(tip), TIPPY_TEST_DELAY);
+  });
+  ipcMain.handle('tippyWin', toggleTippy);
+  ipcMain.handle('tippyWinState', () => isAlive(tippyWindow));
   ipcMain.on('alertTest', (_event, alert) => {
     if (relayAlert(alert) || obsServer.hasAlertViewer()) return;
     openAlerts();
@@ -444,6 +503,41 @@ function registerAlertIpc() {
   ipcMain.handle('obsinfo', () => ({ port: obsServer.getPort() }));
 }
 
+// Shown in the control window after an update or on the first start; built by CI into ui/changelog.json.
+function readChangelog() {
+  const data = readJson(path.join(UI_DIR, 'changelog.json'), null);
+  return data && Array.isArray(data.versions) ? data.versions : [];
+}
+
+function onUpdateState(state) {
+  if (isAlive(control)) control.webContents.send('update', state);
+  // the control window may be hidden (tray): a system notification instead, once per version
+  const skipped = config.upSkip && config.upSkip === state.latest;
+  if (state.status !== 'available' || skipped || updateNotified === state.latest) return;
+  updateNotified = state.latest;
+  if (isAlive(control) && control.isVisible()) return;
+  if (!Notification.isSupported()) return;
+  const note = new Notification({
+    title: tr(`Доступна версия ${state.latest}`, `Version ${state.latest} is available`),
+    body: tr('Нажмите, чтобы открыть окно обновления.', 'Click to open the update window.')
+  });
+  note.on('click', showControl);
+  note.show();
+}
+
+function registerUpdateIpc() {
+  ipcMain.handle('changelog:get', () => ({ firstRun, version: app.getVersion(), versions: readChangelog() }));
+  ipcMain.handle('update:state', () => updater.state());
+  ipcMain.handle('update:check', () => updater.check());
+  ipcMain.handle('update:download', () => updater.download());
+  ipcMain.on('update:page', () => updater.openPage());
+  ipcMain.on('update:install', () =>
+    updater.install(() => {
+      quitting = true;
+    })
+  );
+}
+
 function registerTwitchIpc() {
   ipcMain.handle('auth:start', (_event, clientId) => twitch.startDeviceFlow(clientId));
   ipcMain.handle('auth:status', () => twitch.status());
@@ -466,6 +560,7 @@ function registerTwitchIpc() {
 function start() {
   paths = resolvePaths(app.getPath('userData'));
   log.setFile(paths.log);
+  firstRun = !fs.existsSync(paths.config);
   config = readJson(paths.config, {});
 
   sounds = createSoundLibrary(paths.sounds);
@@ -500,6 +595,7 @@ function start() {
     openExternal: (url) => shell.openExternal(url),
     getRedirectUri: redirectUri
   });
+  updater = createUpdater({ log, onState: onUpdateState, isEnabled: () => config.upAuto !== false });
   obsServer = createObsServer({
     uiDir: UI_DIR,
     library: sounds,
@@ -521,14 +617,17 @@ function start() {
   registerWindowIpc();
   registerAlertIpc();
   registerTwitchIpc();
+  registerUpdateIpc();
 
   createOverlay();
   createControl();
   if (config.alertsOn) openAlerts();
+  if (config.tp_on) openTippy();
   setInterval(keepOnTop, KEEP_ON_TOP_INTERVAL);
 
   registerShortcuts();
   createTray();
+  updater.schedule();
   syncAutostart();
   // Without a tray icon there would be no way to open the control window, so show it anyway.
   if (!config.trayStart || !tray) control.once('ready-to-show', () => control.show());

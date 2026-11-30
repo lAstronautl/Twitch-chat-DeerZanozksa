@@ -63,14 +63,6 @@ function createEmote(url, alt) {
   return image;
 }
 
-function appendText(body, text) {
-  for (const word of text.split(/(\s+)/)) {
-    const url = thirdPartyEmotes.get(word);
-    if (url) body.append(createEmote(url, word));
-    else if (word) body.append(word);
-  }
-}
-
 function twitchEmoteRanges(emotes, shift) {
   const ranges = [];
   if (!emotes) return ranges;
@@ -85,17 +77,38 @@ function twitchEmoteRanges(emotes, shift) {
   return ranges.sort((a, b) => a[0] - b[0]);
 }
 
-function appendMessageBody(body, text, emotes, shift) {
+// Message text as plain pieces: { t: 'text' } or { e: emoteUrl, alt: 'Kappa' } (Twitch emotes by position,
+// 7TV/BTTV/FFZ by word). Plain data, so it can also be sent to other windows (Tippy).
+function messageSegments(text, emotes, shift = 0) {
   const chars = Array.from(text);
+  const segments = [];
+  const pushText = (piece) => {
+    for (const word of piece.split(/(\s+)/)) {
+      const url = thirdPartyEmotes.get(word);
+      if (url) segments.push({ e: url, alt: word });
+      else if (word) segments.push({ t: word });
+    }
+  };
   let cursor = 0;
   for (const [from, to, emoteId] of twitchEmoteRanges(emotes, shift)) {
-    if (from > cursor) appendText(body, chars.slice(cursor, from).join(''));
-    body.append(
-      createEmote(`https://static-cdn.jtvnw.net/emoticons/v2/${emoteId}/default/dark/2.0`, chars.slice(from, to + 1).join(''))
-    );
+    if (from < cursor || to >= chars.length) continue;
+    if (from > cursor) pushText(chars.slice(cursor, from).join(''));
+    segments.push({ e: `https://static-cdn.jtvnw.net/emoticons/v2/${emoteId}/default/dark/2.0`, alt: chars.slice(from, to + 1).join('') });
     cursor = to + 1;
   }
-  if (cursor < chars.length) appendText(body, chars.slice(cursor).join(''));
+  if (cursor < chars.length) pushText(chars.slice(cursor).join(''));
+  return segments;
+}
+
+function appendSegments(body, segments) {
+  for (const segment of segments) {
+    if (segment.e) body.append(createEmote(segment.e, segment.alt || ''));
+    else if (segment.t) body.append(segment.t);
+  }
+}
+
+function appendMessageBody(body, text, emotes, shift) {
+  appendSegments(body, messageSegments(text, emotes, shift));
 }
 
 function appendBadges(item, badges) {
@@ -278,6 +291,7 @@ function handleLine(rawLine) {
     text = text.slice(8).replace(/\x01$/, '');
     action = true;
   }
+  if (!action) handleTippyCommand(login.toLowerCase(), tags['display-name'] || login, text, tags);
   addMessage({
     name: tags['display-name'] || login,
     login: login.toLowerCase(),

@@ -44,7 +44,9 @@ if (CTL) {
 }
 apply();
 
-if (ALERTS) {
+if (TIPPY) {
+  startTippyPage();
+} else if (ALERTS) {
   api.onAlert(showAlert);
   if (!OBS) {
     api.onAuth(startEventSub);

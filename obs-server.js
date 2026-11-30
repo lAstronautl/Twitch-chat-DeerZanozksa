@@ -6,7 +6,9 @@ const { readJson, writeJson } = require('./util');
 const UI_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8'
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.ogg': 'audio/ogg'
 };
 const AUDIO_TYPES = {
   '.mp3': 'audio/mpeg',
@@ -164,7 +166,8 @@ function createObsServer({ uiDir, library, getConfig, portFile, log, onDaCallbac
     listen,
     broadcast,
     getPort: () => port,
-    hasAlertViewer: () => [...viewers].some((viewer) => viewer.kind === 'alerts')
+    hasAlertViewer: () => [...viewers].some((viewer) => viewer.kind === 'alerts'),
+    hasViewer: (kind) => [...viewers].some((viewer) => viewer.kind === kind)
   };
 }
 

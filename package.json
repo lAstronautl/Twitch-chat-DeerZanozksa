@@ -3,9 +3,17 @@
   "version": "2.5.2",
   "description": "Transparent Twitch chat overlay for Windows",
   "main": "main.js",
+  "author": "lAstronautl",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lAstronautl/Twitch-chat-DeerZanozksa.git"
+  },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win nsis portable --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.1.8"
   },
   "devDependencies": {
     "electron": "^31.0.0",
@@ -22,20 +30,38 @@
       "obs-server.js",
       "twitch.js",
       "donationalerts.js",
+      "updater.js",
       "ui/**/*",
       "icon.png",
       "icon-small.png",
       "icon.ico"
     ],
     "win": {
-      "target": "portable",
-      "icon": "icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Twitch Chat Overlay",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "TwitchChat-Setup-${version}.${ext}"
+    },
+    "portable": {
       "artifactName": "TwitchChat-${version}-portable.${ext}"
-    }
-  },
-  "author": "lAstronautl",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/lAstronautl/Twitch-chat-DeerZanozksa.git"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "lAstronautl",
+        "repo": "Twitch-chat-DeerZanozksa"
+      }
+    ]
   }
 }

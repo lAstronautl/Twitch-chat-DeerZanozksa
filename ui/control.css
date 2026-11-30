@@ -988,3 +988,55 @@ dialog textarea {
   outline-color: var(--c-acc);
   background: var(--c-acc-soft);
 }
+
+/* ---------- Tippy preview ---------- */
+.tp-preview {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 40%,#28304a,#0d0f18 70%);
+}
+.tp-preview .tp-actor {
+  position: absolute;
+}
+
+/* ---------- what's new / update dialogs ---------- */
+dialog.infodlg {
+  width: min(560px,90vw);
+}
+.infodlg h4 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  color: #d4bfff;
+}
+#news-body,
+#up-body {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+ul.notes {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+ul.notes li {
+  margin: 4px 0;
+}
+.up-progress {
+  height: 8px;
+  margin: 12px 0 4px;
+  border-radius: 4px;
+  background: #24222f;
+  overflow: hidden;
+}
+#up-bar {
+  height: 100%;
+  width: 0;
+  background: var(--c-acc);
+  transition: width .2s;
+}
+#up-buttons {
+  justify-content: flex-end;
+  gap: 8px;
+}

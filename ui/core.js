@@ -49,6 +49,22 @@ const DEFAULTS = {
   bw: 0,
   trayStart: false,
   glitch: 'always',
+  upAuto: true,
+  upSkip: '',
+  lastSeenVersion: '',
+  tp_on: false,
+  tp_cmd: '!типпи, !tippy',
+  tp_r_all: false,
+  tp_r_sub: true,
+  tp_r_vip: true,
+  tp_r_mod: true,
+  tp_r_bc: true,
+  tp_cd: 30,
+  tp_ucd: 120,
+  tp_max: 200,
+  tp_nick: true,
+  tp_snd: true,
+  tp_vol: 60,
   rcol: '#39ff14',
   repcol: '#ff3a3a',
   evcol: true,
@@ -132,6 +148,7 @@ const OBS = params.get('obs');
 const CTL = params.has('ctl');
 const OVERLAY = params.has('app');
 const ALERTS = params.has('alerts') || OBS === 'alerts';
+const TIPPY = params.has('tippy') || OBS === 'tippy';
 const FADE_OUT_MS = 700;
 
 function createObsApi() {
@@ -148,6 +165,7 @@ function createObsApi() {
     alert: () => Promise.resolve(true),
     onCfg: (callback) => listen('cfg', callback),
     onAlert: (callback) => listen('alert', callback),
+    onTippy: (callback) => listen('tippy', callback),
     alertFiles: () => getJson('/api/alertfiles'),
     soundDirFiles: (dir) => getJson(`/api/dirfiles?d=${encodeURIComponent(dir)}`)
   };
@@ -162,7 +180,8 @@ const L = (text) => (S.lang === 'en' && EN[text]) || text;
 document.documentElement.lang = S.lang;
 
 const bodyClasses = document.body.classList;
-if (OVERLAY || (ALERTS && !OBS)) bodyClasses.add('app');
+if (OVERLAY || ((ALERTS || TIPPY) && !OBS)) bodyClasses.add('app');
+if (TIPPY) bodyClasses.add('tippy-mode');
 if (CTL) bodyClasses.add('ctl');
 if (ALERTS) bodyClasses.add('alr');
 if (OBS) bodyClasses.add('obs');
@@ -249,6 +268,17 @@ function colorNick(item) {
   }
 }
 
+// "Press Start 2P, monospace" → "'Press Start 2P', monospace": names with spaces or digits must be quoted in CSS.
+const GENERIC_FONTS = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|emoji|math|fangsong)$/i;
+function cssFontList(value) {
+  return String(value || '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name) => (/^['"]/.test(name) || GENERIC_FONTS.test(name) ? name : `'${name.replace(/['\\]/g, '')}'`))
+    .join(', ');
+}
+
 function setThemeVars(css, isControl) {
   css.setProperty('--fs', `${S.fs}px`);
   css.setProperty('--pb', `${S.pb}px`);
@@ -264,7 +294,7 @@ function setThemeVars(css, isControl) {
   // In the control window the theme cards need the custom accent whatever theme is selected.
   if (S.theme === 'custom' || isControl) css.setProperty('--ac', S.ac);
   else css.removeProperty('--ac');
-  if (S.font) css.setProperty('--font', S.font);
+  if (S.font) css.setProperty('--font', cssFontList(S.font));
   else css.removeProperty('--font');
   css.setProperty('--ab-bg', `rgba(${hexToRgb(S.ab_bg)},${S.ab_bgo / 100})`);
   css.setProperty('--ab-bd', S.ab_bd);
@@ -272,7 +302,7 @@ function setThemeVars(css, isControl) {
   css.setProperty('--ab-uc', S.ab_uc);
   css.setProperty('--ab-rad', `${S.ab_rad}px`);
   css.setProperty('--ab-bw', `${S.ab_bw}px`);
-  if (S.ab_font) css.setProperty('--ab-font', S.ab_font);
+  if (S.ab_font) css.setProperty('--ab-font', cssFontList(S.ab_font));
   else css.removeProperty('--ab-font');
 }
 

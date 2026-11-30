@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Twitch Chat Overlay</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Quicksand:wght@500;700&family=Rajdhani:wght@500;700&family=Share+Tech+Mono&family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Quicksand:wght@500;700&family=Rajdhani:wght@500;700&family=Share+Tech+Mono&family=Cinzel:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="control.css">
   <style id="usercss"></style>
@@ -34,12 +34,24 @@
     <textarea id="cssdlg-text" spellcheck="false"></textarea>
     <div class="dlg-foot"><span class="hint" id="cssdlg-hint"></span><button class="btn" id="cssdlg-close"></button></div>
   </dialog>
+  <dialog id="newsdlg" class="infodlg">
+    <h3 id="news-title"></h3>
+    <div id="news-body"></div>
+    <div class="dlg-foot"><span></span><button class="btn" id="news-close"></button></div>
+  </dialog>
+  <dialog id="updlg" class="infodlg">
+    <h3 id="up-title"></h3>
+    <div id="up-body"></div>
+    <div class="up-progress" id="up-progress" hidden><div id="up-bar"></div></div>
+    <div class="dlg-foot" id="up-buttons"></div>
+  </dialog>
   <script src="i18n.js"></script>
   <script src="core.js"></script>
   <script src="chat.js"></script>
   <script src="alerts.js"></script>
   <script src="glass.js"></script>
   <script src="typefx.js"></script>
+  <script src="tippy.js"></script>
   <script src="control.js"></script>
   <script src="boot.js"></script>
 </body>
