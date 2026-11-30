@@ -1,0 +1,58 @@
+name: Build exe
+
+# Every push to main builds the Windows portable exe and publishes it as a GitHub release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build portable exe
+        run: npx electron-builder --win portable --x64 --publish never
+
+      - name: Upload exe as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TwitchChat-${{ steps.version.outputs.version }}-build.${{ github.run_number }}
+          path: dist/*.exe
+          if-no-files-found: error
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}-build.${{ github.run_number }}
+          name: TwitchChat ${{ steps.version.outputs.version }} (сборка ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          files: dist/*.exe
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true

@@ -1,0 +1,41 @@
+{
+  "name": "twitch-chat-overlay",
+  "version": "2.5.2",
+  "description": "Transparent Twitch chat overlay for Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "local.twitchchat.overlay",
+    "productName": "TwitchChat",
+    "files": [
+      "main.js",
+      "preload.js",
+      "util.js",
+      "sounds.js",
+      "obs-server.js",
+      "twitch.js",
+      "donationalerts.js",
+      "ui/**/*",
+      "icon.png",
+      "icon-small.png",
+      "icon.ico"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon.ico",
+      "artifactName": "TwitchChat-${version}-portable.${ext}"
+    }
+  },
+  "author": "lAstronautl",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lAstronautl/Twitch-chat-DeerZanozksa.git"
+  }
+}
