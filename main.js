@@ -503,6 +503,18 @@ function registerAlertIpc() {
   ipcMain.handle('obsinfo', () => ({ port: obsServer.getPort() }));
 }
 
+// 2.5.4 saved Tippy as off, subscribers only, 30 s / 120 s pauses. New defaults: on, everyone, one minute.
+// Applied once; whatever the user changes afterwards is kept.
+function migrateTippyDefaults() {
+  if (firstRun || config.tpDefaults === 2) return;
+  Object.assign(config, { tp_on: true, tp_r_all: true, tp_cd: 60, tp_ucd: 60, tpDefaults: 2 });
+  try {
+    writeJson(paths.config, config);
+  } catch (error) {
+    log(error);
+  }
+}
+
 // Shown in the control window after an update or on the first start; built by CI into ui/changelog.json.
 function readChangelog() {
   const data = readJson(path.join(UI_DIR, 'changelog.json'), null);
@@ -562,6 +574,7 @@ function start() {
   log.setFile(paths.log);
   firstRun = !fs.existsSync(paths.config);
   config = readJson(paths.config, {});
+  migrateTippyDefaults();
 
   sounds = createSoundLibrary(paths.sounds);
   try {
@@ -622,7 +635,7 @@ function start() {
   createOverlay();
   createControl();
   if (config.alertsOn) openAlerts();
-  if (config.tp_on) openTippy();
+  if (config.tp_on !== false) openTippy(); // on by default, also on the very first start
   setInterval(keepOnTop, KEEP_ON_TOP_INTERVAL);
 
   registerShortcuts();

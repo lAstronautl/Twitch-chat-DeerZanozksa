@@ -1005,13 +1005,14 @@ body.tippy-mode #drag {
   overflow: hidden;
   pointer-events: none;
 }
+/* like SS14's TippyUI (a horizontal BoxContainer): bubble then sprite, no gap, both as tall as the widget */
 .tp-actor {
   position: absolute;
   left: 0;
   top: 0;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  gap: 0;
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -1022,6 +1023,7 @@ body.tippy-mode #drag {
 }
 .tp-bubble {
   box-sizing: border-box;
+  min-height: 128px;
   max-width: 300px;
   max-height: 200px;
   overflow: hidden;
@@ -1029,7 +1031,7 @@ body.tippy-mode #drag {
   border: 16px solid transparent;
   border-image: url(tippy/paper.png) 16 fill stretch;
   color: #000;
-  font: 15px/1.35 'Noto Sans','Segoe UI',Verdana,sans-serif;
+  font: 14px/1.35 'Noto Sans','Segoe UI',Verdana,sans-serif;
   overflow-wrap: anywhere;
 }
 .tp-nick {
@@ -1042,6 +1044,7 @@ body.tippy-mode #drag {
 }
 .tp-sprite {
   flex: none;
+  align-self: center; /* SpriteView draws the sprite centred in its (stretched) cell */
   width: 128px;
   height: 128px;
   image-rendering: pixelated;
