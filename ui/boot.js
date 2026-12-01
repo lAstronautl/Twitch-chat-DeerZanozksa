@@ -48,13 +48,14 @@ if (TIPPY) {
   startTippyPage();
 } else if (ALERTS) {
   api.onAlert(showAlert);
-  if (!OBS) {
+} else if (!CTL) {
+  if (S.channel) connect();
+  else if (!OBS) startDemo();
+  if (OVERLAY) {
+    startDonations();
+    // Twitch follows: in the chat window, which runs the whole time (the alerts window may be closed)
     api.onAuth(startEventSub);
     startEventSub();
     setInterval(startEventSub, EVENTSUB_REFRESH_INTERVAL);
   }
-} else if (!CTL) {
-  if (S.channel) connect();
-  else if (!OBS) startDemo();
-  if (OVERLAY) startDonations();
 }

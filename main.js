@@ -54,6 +54,7 @@ let quitting = false;
 let autostartApplied = false;
 let lastStatus = { text: '', state: 'off' };
 let lastDaState = { state: 'off', text: '' };
+let lastFollowState = { state: 'off', text: '' };
 
 const webPreferences = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true };
 
@@ -340,7 +341,7 @@ const redirectUri = () => (obsServer && obsServer.getPort() ? `http://127.0.0.1:
 
 function notifyAuthChange() {
   const status = twitch.status();
-  for (const window of [control, alerts]) {
+  for (const window of [control, alerts, overlay]) {
     if (isAlive(window)) window.webContents.send('auth', status);
   }
 }
@@ -555,7 +556,12 @@ function registerTwitchIpc() {
   ipcMain.handle('auth:status', () => twitch.status());
   ipcMain.on('auth:logout', () => twitch.logout());
   ipcMain.handle('auth:token', () => twitch.signedIn());
-  ipcMain.handle('es:sub', (_event, sessionId) => twitch.subscribeToFollows(sessionId));
+  ipcMain.handle('es:sub', (_event, sessionId, channel) => twitch.subscribeToFollows(sessionId, channel));
+  ipcMain.on('follow:state', (_event, state) => {
+    lastFollowState = { state: String((state && state.state) || 'off'), text: String((state && state.text) || '') };
+    if (isAlive(control)) control.webContents.send('follow:state', lastFollowState);
+  });
+  ipcMain.handle('follow:stateGet', () => lastFollowState);
   ipcMain.handle('da:setup', (_event, clientId, secret) => donations.setup(clientId, secret));
   ipcMain.handle('da:status', () => donations.status());
   ipcMain.on('da:logout', () => donations.logout());

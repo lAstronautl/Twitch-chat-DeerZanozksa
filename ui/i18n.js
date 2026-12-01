@@ -476,5 +476,11 @@ const EN = {
   "Все оповещения": "All alerts",
   "Общий стиль для всех оповещений. Чтобы дать одному событию свой стиль, выберите его в списке слева.": "Common style for all alerts. To give one event its own style, select it in the list on the left.",
   "Стиль только для события": "Style only for the event",
-  "«Как у всех» — общий стиль": "\"Same as all\" is the common style"
+  "«Как у всех» — общий стиль": "\"Same as all\" is the common style",
+  "Фолловеры приходят с канала из поля «Канал» на вкладке «Основное». Войти нужно аккаунтом этого канала или его модератора.": "Follows come from the channel in the Channel field on the General tab. Sign in with that channel's account or one of its moderators.",
+  "Фолловеры: получаю": "Followers: receiving",
+  "Фолловеры": "Followers",
+  "Фолловеры: подключение…": "Followers: connecting…",
+  "Фолловеры: ошибка": "Followers: error",
+  "Фолловеры: войдите через Twitch": "Followers: sign in with Twitch"
 };

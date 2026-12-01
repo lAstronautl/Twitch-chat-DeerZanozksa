@@ -348,6 +348,10 @@ function showAlert(alert) {
 
 let eventGeneration = 0;
 
+function reportFollowState(state, text = '') {
+  if (api.followState) api.followState({ state, text });
+}
+
 function dropEventSocket(socket) {
   if (!socket) return;
   socket.onclose = null;
@@ -371,20 +375,19 @@ function handleEventMessage(socket, generation, event) {
       dropEventSocket(previous);
       return;
     }
-    api.esSub(message.payload.session.id).then((result) => {
-      if (result && !result.ok && generation === eventGeneration) setStatus(`EventSub: ${result.msg || 'error'}`);
+    const channel = (S.channel.split(/[,\s]+/).find(Boolean) || '').replace(/^#/, '');
+    api.esSub(message.payload.session.id, channel).then((result) => {
+      if (generation !== eventGeneration) return;
+      if (result && result.ok) reportFollowState('ok', result.channel || '');
+      else reportFollowState('error', (result && result.msg) || 'error');
     });
   } else if (type === 'session_reconnect') {
     const url = message.payload && message.payload.session && message.payload.session.reconnect_url;
     if (url) openEventSocket(url, generation);
     else startEventSub();
   } else if (type === 'notification' && message.metadata.subscription_type === 'channel.follow') {
-    const alert = {
-      kind: 'follow',
-      text: (message.payload.event.user_name || L('Кто-то')) + L(' теперь с нами')
-    };
-    showAlert(alert);
-    api.alertFwd(alert);
+    // same path as subs and raids: alerts window and OBS, or just the sound when neither is open
+    dispatchAlert(followAlert(message.payload.event.user_name || L('Кто-то')));
   }
 }
 
@@ -397,6 +400,7 @@ function openEventSocket(url, generation) {
   socket.onclose = () => {
     if (generation !== eventGeneration || socket !== eventSocket) return;
     eventSocket = null;
+    reportFollowState('connecting', L('Соединение потеряно, переподключаюсь…'));
     eventRetryTimer = setTimeout(startEventSub, EVENTSUB_RETRY_DELAY);
   };
 }
@@ -411,6 +415,11 @@ async function startEventSub() {
     signedIn = await api.authToken();
   } catch {}
   // A newer call (sign-in change, refresh timer) has taken over while we waited.
-  if (!signedIn || generation !== eventGeneration) return;
-  openEventSocket(EVENTSUB_URL, generation);
+  if (generation !== eventGeneration) return;
+  if (!signedIn) {
+    reportFollowState('off');
+    return;
+  }
+  reportFollowState('connecting');
+  openEventSocket(window.EVENTSUB_URL || EVENTSUB_URL, generation);
 }

@@ -140,18 +140,31 @@ function createTwitchAuth({ file, log, tr, onChange, openExternal }) {
     return { code: device.body.user_code, url: device.body.verification_uri };
   }
 
-  async function subscribeToFollows(sessionId) {
+  async function subscribeToFollows(sessionId, channel) {
     try {
-      return await requestFollowSubscription(sessionId);
+      return await requestFollowSubscription(sessionId, channel);
     } catch (error) {
       log(error);
       return { ok: false, msg: String(error.message || error) };
     }
   }
 
-  async function requestFollowSubscription(sessionId) {
+  // The channel whose follows we want: the first one in the "Channel" setting, else the signed-in account.
+  async function broadcasterFor(current, channel) {
+    const login = String(channel || '').toLowerCase().replace(/^#/, '').trim();
+    if (!login || login === String(current.login || '').toLowerCase()) return { id: current.id, login: current.login };
+    const response = await fetch(`${USERS_URL}?login=${encodeURIComponent(login)}`, {
+      headers: { Authorization: `Bearer ${current.access}`, 'Client-Id': current.clientId }
+    });
+    const user = ((await response.json().catch(() => ({}))).data || [])[0];
+    return user ? { id: user.id, login: user.login } : null;
+  }
+
+  async function requestFollowSubscription(sessionId, channel) {
     const current = await freshSession();
     if (!current) return { ok: false, msg: tr('нет входа', 'not signed in') };
+    const broadcaster = await broadcasterFor(current, channel);
+    if (!broadcaster) return { ok: false, msg: tr(`канал «${channel}» не найден на Twitch`, `channel "${channel}" was not found on Twitch`) };
     const response = await fetch(EVENTSUB_URL, {
       method: 'POST',
       headers: {
@@ -162,13 +175,23 @@ function createTwitchAuth({ file, log, tr, onChange, openExternal }) {
       body: JSON.stringify({
         type: 'channel.follow',
         version: '2',
-        condition: { broadcaster_user_id: current.id, moderator_user_id: current.id },
+        // the signed-in account must be the broadcaster or a moderator of that channel
+        condition: { broadcaster_user_id: broadcaster.id, moderator_user_id: current.id },
         transport: { method: 'websocket', session_id: sessionId }
       })
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) log(`eventsub: ${JSON.stringify(body)}`);
-    return { ok: response.ok, msg: body.message || '' };
+    let msg = body.message || '';
+    if (response.status === 403) {
+      msg = tr(
+        `аккаунт ${current.login} не стример и не модератор канала ${broadcaster.login} — войдите аккаунтом канала или дайте ему модератора`,
+        `${current.login} is neither the broadcaster nor a moderator of ${broadcaster.login} — sign in with the channel account or make it a moderator`
+      );
+    } else if (response.status === 401) {
+      msg = tr('вход устарел — войдите через Twitch заново', 'sign-in expired — sign in with Twitch again');
+    }
+    return { ok: response.ok, msg, channel: broadcaster.login, login: current.login };
   }
 
   return {

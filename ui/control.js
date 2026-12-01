@@ -326,7 +326,9 @@ function alertsPage() {
         L('Фолловеры (вход через Twitch)'),
         textField('cid', L('Twitch Client ID'), 'abc123…') +
           `<div class="btns"><button class="btn" id="login">${L('Войти через Twitch')}</button>
-          <button class="btn ghost" id="logout">${L('Выйти')}</button></div><p class="hint" id="ast"></p>`
+          <button class="btn ghost" id="logout">${L('Выйти')}</button></div><p class="hint" id="ast"></p>
+          <div class="da-st"><span class="dot off" id="fl-dot"></span><span id="fl-text"></span></div>
+          <p class="hint">${L('Фолловеры приходят с канала из поля «Канал» на вкладке «Основное». Войти нужно аккаунтом этого канала или его модератора.')}</p>`
       )}
       ${card(
         'DonationAlerts',
@@ -962,6 +964,8 @@ function loadDynamicState() {
     $('wh').value = `${width}x${height}`;
   });
   api.authStatus().then(setAuth);
+  api.followStateGet().then(setFollowState);
+  api.onFollowState(setFollowState);
   api.daStatus().then(setDaAuth);
   api.daStateGet().then(setDaConn);
   api.onDa(setDaAuth);
@@ -1003,9 +1007,29 @@ function controlStatus(text, state) {
   renderState();
 }
 
+let followState = { state: 'off', text: '' };
+
+function setFollowState(state) {
+  followState = state || { state: 'off', text: '' };
+  renderFollowState();
+}
+
+function renderFollowState() {
+  if (!$('fl-text')) return;
+  const { state, text } = followState;
+  let line;
+  if (state === 'ok') line = `${L('Фолловеры: получаю')}${text ? ` (${text})` : ''}`;
+  else if (state === 'connecting') line = text ? `${L('Фолловеры')}: ${text}` : L('Фолловеры: подключение…');
+  else if (state === 'error') line = `${L('Фолловеры: ошибка')} — ${text}`;
+  else line = authLogin ? L('Фолловеры: подключение…') : L('Фолловеры: войдите через Twitch');
+  $('fl-text').textContent = line;
+  $('fl-dot').className = `dot ${state === 'ok' ? 'ok' : state === 'error' ? 'warn' : state === 'connecting' ? 'warn' : 'off'}`;
+}
+
 function setAuth(session) {
   authLogin = session ? session.login : null;
   $('ast').textContent = session ? L('Вход выполнен: ') + session.login : L('Вход не выполнен');
+  renderFollowState();
   renderState();
 }
 
