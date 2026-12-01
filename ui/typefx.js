@@ -130,4 +130,4 @@ function typeOut(element) {
 
 // The retro scheme: the "Retro terminal" chat theme, and the "Retro" alert style (or "chat theme" style in that theme).
 const retroChat = () => S.theme === 'term';
-const retroAlert = () => S.astyle === 'retro' || (S.astyle === 'theme' && S.theme === 'term');
+const retroAlert = (style = S.astyle) => style === 'retro' || (style === 'theme' && S.theme === 'term');

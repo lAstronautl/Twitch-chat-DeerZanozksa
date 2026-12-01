@@ -22,7 +22,18 @@ let eventSocket = null;
 let eventRetryTimer;
 
 const ALERT_KINDS = ['sub', 'resub', 'gift', 'raid', 'bits', 'follow', 'donation'];
-const ALERT_STYLES = ['report', 'cyber', 'mini', 'glass', 'retro', 'gothic', 'custom', 'theme'];
+const ALERT_STYLES = ['report', 'cyber', 'mini', 'glass', 'retro', 'gothic', 'idcard', 'tippy', 'custom', 'theme'];
+// Styles with their own sounds (StarHorizon); the sounds folder then plays only if a file is chosen for the event.
+const STYLE_SOUNDS = {
+  idcard: { in: 'alerts/idcard/card_drag.ogg', out: 'alerts/idcard/id_insert.ogg' },
+  tippy: {}
+};
+
+// The style an event uses: its own one (set on the Alerts tab) or the common one.
+function alertStyleFor(kind) {
+  const own = S[`ast_${kind}`];
+  return own && ALERT_STYLES.includes(own) ? own : S.astyle;
+}
 const ALERT_ICONS = { sub: '★', resub: '↻', gift: '🎁', raid: '⚑', bits: '◆', follow: '♥', donation: '💰' };
 const CURRENCY_SIGNS = { RUB: '₽', USD: '$', EUR: '€', UAH: '₴', KZT: '₸', BYN: 'Br', GBP: '£', TRY: '₺', BRL: 'R$' };
 const ALERT_TITLES = {
@@ -163,8 +174,18 @@ async function soundUrlsFor(kind) {
   }
 }
 
-async function playAlertSound(kind, force = false) {
+function playStyleSound(style, moment) {
+  const file = STYLE_SOUNDS[style] && STYLE_SOUNDS[style][moment];
+  if (!file || !S.asnd || S.avol <= 0) return;
+  const audio = new Audio(file);
+  audio.volume = S.avol / 100;
+  audio.play().catch(() => {});
+}
+
+async function playAlertSound(kind, force = false, style = alertStyleFor(kind)) {
   if (!S.asnd && !force) return;
+  // a style with its own sound replaces the default "random from the folder"; an explicit choice still plays
+  if (!force && style in STYLE_SOUNDS && !(S[`as_${kind}`] || '')) return;
   const urls = await soundUrlsFor(kind);
   if (!urls) return;
   if (!urls.length) {
@@ -202,6 +223,70 @@ function createStyledPlate(alert, style) {
   return plate;
 }
 
+const alertTitle = (kind) => S[`at_${kind}`] || ALERT_TITLES[kind] || ALERT_TITLES.sub;
+const alertThanks = (kind) => S[`ad_${kind}`] || ALERT_THANKS[kind] || ALERT_THANKS.sub;
+
+// "Assistant ID card": a big card drawn after the SS14 passenger ID sprite, with the viewer's name on it.
+function createIdCardPlate(alert) {
+  const kind = ALERT_KINDS.includes(alert.kind) ? alert.kind : 'sub';
+  const plate = createEl('div', 'ap idc');
+  plate.dataset.as = 'idcard';
+  const badge = createEl('div', 'idc-badge', 'A');
+  const fields = createEl('div', 'idc-fields');
+  fields.append(
+    createEl('div', 'idc-org', 'NANOTRASEN · ID'),
+    createEl('div', 'idc-name', alert.user || alert.text),
+    createEl('div', 'idc-job', `${L('Должность')}: ${L('Ассистент')}`),
+    createEl('div', 'idc-event', [alertTitle(kind), alert.user ? alert.detail : ''].filter(Boolean).join(' · '))
+  );
+  const chip = createEl('div', 'idc-chip');
+  const sprite = createEl('img', 'idc-sprite');
+  sprite.src = 'alerts/idcard/card.png';
+  sprite.alt = '';
+  const number = createEl('div', 'idc-no', `№ ${String(Math.abs(hashText(alert.user || alert.text)) % 1000000).padStart(6, '0')}`);
+  plate.append(badge, fields, chip, sprite, number);
+  return plate;
+}
+
+function hashText(text) {
+  let hash = 0;
+  for (const char of String(text)) hash = (hash * 31 + char.codePointAt(0)) | 0;
+  return hash;
+}
+
+// Tippy as an alert: the speech bubble text.
+function tippyAlertTip(alert) {
+  const kind = ALERT_KINDS.includes(alert.kind) ? alert.kind : 'sub';
+  const lines = [alert.user || alert.text, alert.user ? alert.detail : '', alertThanks(kind)].filter(Boolean);
+  const text = lines.join('\n');
+  return { user: alertTitle(kind), text, segments: [{ t: text }], speakTime: Math.max(3, S.alife) };
+}
+
+// Still picture of Tippy for previews and the style card.
+function createTippyPreviewPlate(alert) {
+  const tip = tippyAlertTip(alert);
+  const plate = createEl('div', 'ap tpa');
+  plate.dataset.as = 'tippy';
+  const bubble = createEl('div', 'tp-bubble');
+  bubble.append(createEl('div', 'tp-nick', tip.user), createEl('div', 'tp-text', tip.text));
+  const sprite = createEl('img', 'tp-sprite');
+  sprite.src = 'tippy/down.png';
+  sprite.alt = '';
+  plate.append(bubble, sprite);
+  return plate;
+}
+
+let alertTippyStage = null;
+
+function tippyAlertStage() {
+  if (!alertTippyStage) {
+    const root = createEl('div', 'tp-stage');
+    document.body.append(root);
+    alertTippyStage = new TippyStage(root, { volume: () => (S.asnd ? S.avol / 100 : 0), nick: () => true });
+  }
+  return alertTippyStage;
+}
+
 // Per-event main colour (raid red, donation yellow…): one value drives the report, retro and other styles.
 function eventColor(kind) {
   if (!S.evcol) return '';
@@ -209,9 +294,13 @@ function eventColor(kind) {
   return /^#[0-9a-f]{6}$/i.test(color || '') ? color : '';
 }
 
-function createAlertPlate(alert, style = S.astyle) {
+function createAlertPlate(alert, style = alertStyleFor(alert.kind)) {
   let plate;
-  if (style === 'theme') {
+  if (style === 'idcard') {
+    plate = createIdCardPlate(alert);
+  } else if (style === 'tippy') {
+    plate = createTippyPreviewPlate(alert);
+  } else if (style === 'theme') {
     plate = createEl('div', 'msg ev');
     plate.append(createEl('span', 't', alert.text));
   } else if (style === 'report' || !ALERT_STYLES.includes(style)) {
@@ -220,7 +309,7 @@ function createAlertPlate(alert, style = S.astyle) {
     plate = createStyledPlate(alert, style);
   }
   plate.dataset.k = alert.kind;
-  const color = style === 'custom' || style === 'theme' ? '' : eventColor(alert.kind);
+  const color = ['custom', 'theme', 'tippy'].includes(style) ? '' : eventColor(alert.kind);
   if (color) {
     plate.style.setProperty('--repc', color);
     plate.style.setProperty('--rc', color);
@@ -230,9 +319,15 @@ function createAlertPlate(alert, style = S.astyle) {
 }
 
 function showAlert(alert) {
-  const plate = createAlertPlate(alert);
+  const style = alertStyleFor(alert.kind);
+  if (style === 'tippy') {
+    tippyAlertStage().enqueue(tippyAlertTip(alert));
+    playAlertSound(alert.kind, false, style);
+    return;
+  }
+  const plate = createAlertPlate(alert, style);
   chat.append(plate);
-  trimChat(S.astyle === 'theme' ? THEME_MAX_PLATES : REPORT_MAX_PLATES);
+  trimChat(style === 'theme' ? THEME_MAX_PLATES : REPORT_MAX_PLATES);
   // The alerts window is top-anchored: drop the oldest plates so the newest one stays visible.
   // offsetTop/offsetHeight ignore the entrance animation's transform, unlike getBoundingClientRect.
   const fits = () => {
@@ -241,8 +336,14 @@ function showAlert(alert) {
   };
   while (chat.children.length > 1 && !fits()) chat.firstChild.remove();
   fadeOut(plate, S.alife);
-  if (retroAlert()) typeOut(plate);
-  playAlertSound(alert.kind);
+  if (retroAlert(style)) typeOut(plate);
+  playStyleSound(style, 'in');
+  if (STYLE_SOUNDS[style] && STYLE_SOUNDS[style].out) {
+    setTimeout(() => {
+      if (plate.isConnected) playStyleSound(style, 'out');
+    }, S.alife * 1000);
+  }
+  playAlertSound(alert.kind, false, style);
 }
 
 let eventGeneration = 0;

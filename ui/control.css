@@ -1040,3 +1040,37 @@ ul.notes li {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ---------- per-event alert style ---------- */
+.ev-style {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #2a2638;
+  color: #b9a4ff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.scard.own {
+  border-color: #ffb347;
+  box-shadow: 0 0 0 1px #ffb347;
+}
+.scard.own::after {
+  content: '★';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffb347;
+  color: #1a1724;
+  font-size: 10px;
+}
+.scard.on.own::after {
+  content: '✓★';
+  width: 26px;
+  border-radius: 8px;
+}

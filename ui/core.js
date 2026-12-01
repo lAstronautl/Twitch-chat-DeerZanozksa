@@ -69,6 +69,7 @@ const DEFAULTS = {
   rcol: '#39ff14',
   repcol: '#ff3a3a',
   evcol: true,
+  ast_sub: '', ast_resub: '', ast_gift: '', ast_raid: '', ast_bits: '', ast_follow: '', ast_donation: '',
   ec_sub: '#4d8bff',
   ec_resub: '#00e5ff',
   ec_gift: '#ff4fd8',

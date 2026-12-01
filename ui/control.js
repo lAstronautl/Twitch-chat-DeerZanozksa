@@ -48,6 +48,8 @@ const ALERT_STYLE_NAMES = {
   glass: L('Стекло'),
   retro: L('Ретро'),
   gothic: L('Готика'),
+  idcard: L('Карта ассистента'),
+  tippy: L('Типпи'),
   custom: L('Свой'),
   theme: L('Как тема чата')
 };
@@ -1135,7 +1137,11 @@ function wireControl() {
     if (dataset.pickTheme) {
       return setSetting('theme', dataset.pickTheme);
     }
-    if (dataset.pickStyle) return setSetting('astyle', dataset.pickStyle);
+    if (dataset.pickStyle) {
+      setSetting('astyle', dataset.pickStyle);
+      buildEventText(); // "same as all (…)" names the common style
+      return syncControl();
+    }
     if (dataset.ev) {
       selectedEvent = dataset.ev;
       buildEventText();
@@ -1496,8 +1502,13 @@ function renderChips() {
 function buildEventText() {
   const title = ALERT_EVENTS.find(([kind]) => kind === selectedEvent)[1];
   $('ev-text').innerHTML = card(
-    `${L('Текст события')}: ${title}`,
-    textField(`at_${selectedEvent}`, L('Заголовок'), ALERT_TITLES[selectedEvent]) +
+    `${L('Событие')}: ${title}`,
+    select(`ast_${selectedEvent}`, L('Стиль этого события'), {
+      '': `${L('Как у всех')} (${ALERT_STYLE_NAMES[S.astyle] || S.astyle})`,
+      ...ALERT_STYLE_NAMES
+    }) +
+      `<p class="hint">${L('Например, подписка — карта ассистента, рейд — Типпи, остальное — общий стиль из сетки выше.')}</p>` +
+      textField(`at_${selectedEvent}`, L('Заголовок'), ALERT_TITLES[selectedEvent]) +
       textField(`ad_${selectedEvent}`, L('Подпись'), ALERT_THANKS[selectedEvent]) +
       `<p class="hint">${L('Пусто — стандартный текст. Не используется стилями «Отчёт SS13» и «Как тема чата».')}</p>`
   );
@@ -1584,7 +1595,7 @@ async function buildSoundSelect() {
     })
   );
   $('snd-hint').textContent = files.length
-    ? L('Выберите звук для каждого оповещения. 📂 — взять файл с компьютера (или перетащите файл на строку): он скопируется в папку звуков. «Случайный» берёт любой файл из папки.')
+    ? L('Выберите звук для каждого оповещения. 📂 — взять файл с компьютера (или перетащите файл на строку): он скопируется в папку звуков. «Случайный» берёт любой файл из папки. У стилей «Карта ассистента» и «Типпи» свои звуки: при «Случайном» играют только они.')
     : L('Звуков пока нет: нажмите 📂 у нужного оповещения или перетащите mp3/ogg/wav/m4a на его строку. Пока вместо «Случайного» играет короткий сигнал.');
 }
 
@@ -1646,7 +1657,9 @@ function renderControl() {
     $('gwin-box').hidden = S.gsrc !== 'window';
     $('gwin-screen-hint').hidden = S.gsrc !== 'screen';
   }
-  for (const node of document.querySelectorAll('[data-show-style]')) node.hidden = node.dataset.showStyle !== S.astyle;
+  // style settings cards: shown for the common style and for the selected event's own style
+  const shownStyles = [S.astyle, alertStyleFor(selectedEvent)];
+  for (const node of document.querySelectorAll('[data-show-style]')) node.hidden = !shownStyles.includes(node.dataset.showStyle);
   for (const node of document.querySelectorAll('[data-show-style-not]')) node.hidden = node.dataset.showStyleNot.split(' ').includes(S.astyle);
   for (const node of document.querySelectorAll('.evcolors')) node.classList.toggle('off', !S.evcol);
   for (const icon of document.querySelectorAll('.evi[data-ek]')) icon.style.color = eventColor(icon.dataset.ek);
@@ -1654,9 +1667,22 @@ function renderControl() {
     node.classList.toggle('on', node.dataset.color.toLowerCase() === String(S[node.dataset.swatch]).toLowerCase());
   }
 
-  for (const button of document.querySelectorAll('[data-ev]')) button.classList.toggle('on', button.dataset.ev === selectedEvent);
+  for (const button of document.querySelectorAll('[data-ev]')) {
+    button.classList.toggle('on', button.dataset.ev === selectedEvent);
+    // events with their own style show it next to their name
+    let tag = button.querySelector('.ev-style');
+    const own = S[`ast_${button.dataset.ev}`];
+    if (own && !tag) {
+      tag = createEl('span', 'ev-style');
+      button.append(tag);
+    }
+    if (tag) {
+      tag.textContent = own ? ALERT_STYLE_NAMES[own] || own : '';
+      tag.hidden = !own;
+    }
+  }
   const preview = $('apv');
-  if (preview) preview.replaceChildren(createAlertPlate(sampleAlert(selectedEvent, 'CyberNeko'), S.astyle));
+  if (preview) preview.replaceChildren(createAlertPlate(sampleAlert(selectedEvent, 'CyberNeko'), alertStyleFor(selectedEvent)));
 
   renderSs13();
 
@@ -1664,7 +1690,9 @@ function renderControl() {
   if (styles) {
     styles.replaceChildren(
       ...ALERT_STYLES.map((style) => {
-        const button = createEl('button', `scard${style === S.astyle ? ' on' : ''}`);
+        const own = S[`ast_${selectedEvent}`];
+        const button = createEl('button', `scard${style === S.astyle ? ' on' : ''}${own && style === own ? ' own' : ''}`);
+        if (own && style === own) button.title = L('Стиль выбранного события');
         button.dataset.pickStyle = style;
         const mini = createEl('div', 'smini');
         mini.dataset.theme = S.theme;

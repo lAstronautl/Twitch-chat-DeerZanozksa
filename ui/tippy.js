@@ -70,10 +70,13 @@ function handleTippyCommand(login, name, text, tags) {
 /* ---------- the stage: Tippy walking on screen ---------- */
 
 class TippyStage {
-  constructor(root, { sound = true, scale = 1 } = {}) {
+  constructor(root, { sound = true, scale = 1, volume = null, nick = null } = {}) {
     this.root = root;
     this.sound = sound;
     this.scale = scale;
+    // where volume / name display come from: the Tippy tab by default, the alert settings for alert Tippy
+    this.volume = volume || (() => (S.tp_snd ? S.tp_vol / 100 : 0));
+    this.showNick = nick || (() => S.tp_nick);
     this.queue = [];
     this.state = 'hidden';
     this.frame = 0;
@@ -109,11 +112,11 @@ class TippyStage {
       return;
     }
     this.nick.textContent = tip.user || '';
-    this.nick.hidden = !(S.tp_nick && tip.user);
+    this.nick.hidden = !(this.showNick() && tip.user);
     this.text.textContent = '';
     if (tip.segments && tip.segments.length) appendSegments(this.text, tip.segments);
     else this.text.textContent = tip.text || '';
-    this.speakTime = tippySpeakTime(tip.text || this.text.textContent);
+    this.speakTime = tip.speakTime || tippySpeakTime(tip.text || this.text.textContent);
     this.enter('revealing');
     this.actor.hidden = false;
     this.last = performance.now();
@@ -191,9 +194,10 @@ class TippyStage {
   }
 
   footstep() {
-    if (!this.sound || !S.tp_snd || S.tp_vol <= 0) return;
+    const volume = this.volume();
+    if (!this.sound || volume <= 0) return;
     const audio = new Audio(this.steps[Math.floor(Math.random() * this.steps.length)]);
-    audio.volume = Math.min(1, (S.tp_vol / 100) * TIPPY_STEP_GAIN);
+    audio.volume = Math.min(1, volume * TIPPY_STEP_GAIN);
     audio.preservesPitch = false;
     audio.playbackRate = 0.9 + Math.random() * 0.2; // the game's 0.1 pitch variation
     audio.play().catch(() => {});

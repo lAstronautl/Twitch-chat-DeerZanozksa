@@ -463,5 +463,14 @@ const EN = {
   "Ссылки для OBS — вкладка «OBS».": "OBS links are on the OBS tab.",
   "Клоун Типпи из StarHorizon по команде из чата — вкладка «Типпи».": "Tippy the clown from StarHorizon on a chat command — the Tippy tab.",
   "Программа сама проверяет обновления и предлагает их поставить.": "The program checks for updates itself and offers to install them.",
-  "Привет! Похоже, вы пытаетесь провести стрим. Вам помочь?": "Hi! It looks like you're trying to stream. Need some help?"
+  "Привет! Похоже, вы пытаетесь провести стрим. Вам помочь?": "Hi! It looks like you're trying to stream. Need some help?",
+  "Должность": "Job",
+  "Ассистент": "Assistant",
+  "Карта ассистента": "Assistant ID card",
+  "Событие": "Event",
+  "Стиль этого события": "Style of this event",
+  "Как у всех": "Same as all",
+  "Например, подписка — карта ассистента, рейд — Типпи, остальное — общий стиль из сетки выше.": "For example: subscription — assistant ID card, raid — Tippy, the rest — the common style from the grid above.",
+  "Стиль выбранного события": "Style of the selected event",
+  "Выберите звук для каждого оповещения. 📂 — взять файл с компьютера (или перетащите файл на строку): он скопируется в папку звуков. «Случайный» берёт любой файл из папки. У стилей «Карта ассистента» и «Типпи» свои звуки: при «Случайном» играют только они.": "Choose a sound for each alert. 📂 takes a file from your computer (or drop a file onto the row); it is copied into the sounds folder. Random picks any file from the folder. The Assistant ID card and Tippy styles have their own sounds: with Random only those play."
 };

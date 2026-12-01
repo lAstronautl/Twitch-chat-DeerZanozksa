@@ -1050,3 +1050,123 @@ body.tippy-mode #drag {
   image-rendering: pixelated;
   transform-origin: 50% 100%;
 }
+
+.tp-text {
+  white-space: pre-line;
+}
+
+/* ---------- Alert style: assistant ID card (after the SS14 passenger ID sprite) ---------- */
+.ap.idc {
+  --k: #e0a92a;
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px 1fr 34px;
+  align-items: stretch;
+  gap: 14px;
+  width: min(100%, 470px);
+  height: 230px;
+  margin: 8px auto 10px;
+  padding: 16px 0 16px 16px;
+  text-align: left;
+  color: #2a2525;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.35), transparent 40%),
+    repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 2px, transparent 2px 4px),
+    #d8d0c6;
+  border: 6px solid #2a2525;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 3px #efe9e1, inset 0 -6px 0 3px #b9afa3, 0 10px 26px rgba(0,0,0,.45);
+  font-family: 'Press Start 2P', 'Share Tech Mono', monospace;
+  animation: idcIn .55s cubic-bezier(.25,1.35,.45,1) both;
+  transition: transform .5s cubic-bezier(.55,-.25,.75,.4);
+}
+.ap.idc.out {
+  opacity: 1;
+  transform: translateY(calc(-100% - 40px));
+}
+@keyframes idcIn {
+  from {
+    transform: translateY(calc(-100% - 40px));
+  }
+}
+.idc-badge {
+  display: grid;
+  place-items: center;
+  border: 5px solid #2a2525;
+  border-radius: 6px;
+  background: #4a4444;
+  box-shadow: inset 0 0 0 3px #6b6464;
+  color: #f4f1ec;
+  font-size: 64px;
+  text-shadow: 4px 4px 0 #2a2525;
+}
+.idc-fields {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 4px solid #8d8580;
+  border-radius: 6px;
+  background: #b8b0a7;
+}
+.idc-org {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #5a5250;
+}
+.idc-name {
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1.3;
+  color: #1f1b1b;
+  overflow-wrap: anywhere;
+  max-height: 2.6em;
+}
+.idc-job {
+  font-size: 10px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--k);
+}
+.idc-event {
+  font-size: 9px;
+  line-height: 1.6;
+  color: #3e3836;
+}
+.idc-chip {
+  border-left: 5px solid #2a2525;
+  background: repeating-linear-gradient(180deg, var(--k) 0 18px, #2a2525 18px 22px);
+  border-radius: 0 10px 10px 0;
+}
+.idc-sprite {
+  position: absolute;
+  right: 48px;
+  bottom: 10px;
+  width: 75px;
+  height: 36px;
+  image-rendering: pixelated;
+  opacity: .9;
+}
+.idc-no {
+  position: absolute;
+  left: 140px;
+  bottom: 6px;
+  font-size: 8px;
+  color: #6b6464;
+}
+
+/* ---------- Alert style: Tippy — still picture for previews (the live one walks on .tp-stage) ---------- */
+.ap.tpa {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  width: min(100%, 470px);
+  margin: 0 auto;
+  padding: 0;
+  text-align: left;
+  animation: none;
+}
+.ap.tpa .tp-bubble {
+  flex: 0 1 300px;
+}
