@@ -67,7 +67,10 @@ const PREVIEW_MESSAGES = [
   ['NeonVibe', '#ff4d4d', 'subscriber/1', 'топ контент как всегда 🔥', '12:47']
 ];
 
-let selectedEvent = 'sub';
+// 'all' = the common style; otherwise one event (sub, raid…) whose own style the grid sets
+let selectedEvent = 'all';
+const SAME_AS_ALL = '__same';
+const eventKind = () => (selectedEvent === 'all' ? 'sub' : selectedEvent);
 let connection = { text: '', state: 'off' };
 let appInfo = { version: '', port: 0 };
 let authLogin = null;
@@ -308,7 +311,7 @@ function alertsPage() {
     <div class="col">
       ${card(
         L('События Twitch'),
-        `<div class="evlist">${ALERT_EVENTS.map(
+        `<div class="evlist"><button data-ev="all"><i class="evi">✱</i>${L('Все оповещения')}</button>${ALERT_EVENTS.map(
           ([kind, title]) =>
             `<button data-ev="${kind}"><i class="evi" data-ek="${kind}">${ALERT_ICONS[kind]}</i>${title}</button>`
         ).join('')}</div>`
@@ -348,7 +351,7 @@ function alertsPage() {
     </div>
     <div class="col">
       ${card(L('Предпросмотр оповещения'), '<div class="apv" id="apv" data-live-theme></div>')}
-      ${card(L('Стиль оповещения'), '<div class="sgrid" id="sgrid"></div>')}
+      ${card(L('Стиль оповещения'), '<p class="hint" id="sgrid-hint"></p><div class="sgrid" id="sgrid"></div>')}
       ${eventColorsCard()}
       ${retroCard('data-show-style="retro"')}
       ${reportCard()}
@@ -1138,9 +1141,10 @@ function wireControl() {
       return setSetting('theme', dataset.pickTheme);
     }
     if (dataset.pickStyle) {
-      setSetting('astyle', dataset.pickStyle);
-      buildEventText(); // "same as all (…)" names the common style
-      return syncControl();
+      // with one event selected the grid sets only that event's style; "All alerts" sets the common one
+      if (selectedEvent === 'all') setSetting('astyle', dataset.pickStyle);
+      else setSetting(`ast_${selectedEvent}`, dataset.pickStyle === SAME_AS_ALL ? '' : dataset.pickStyle);
+      return;
     }
     if (dataset.ev) {
       selectedEvent = dataset.ev;
@@ -1258,7 +1262,7 @@ function wireControl() {
     $('sw-alerts').checked = S.alertsOn;
     save();
   };
-  $('btn-test').onclick = () => api.alertTest(sampleAlert(selectedEvent));
+  $('btn-test').onclick = () => api.alertTest(sampleAlert(eventKind()));
   $('snd-table').addEventListener('change', async (event) => {
     const kind = event.target.dataset.snd;
     if (!kind) return;
@@ -1500,15 +1504,14 @@ function renderChips() {
 // ---------- alerts: per-event text and sound ----------
 
 function buildEventText() {
+  if (selectedEvent === 'all') {
+    $('ev-text').innerHTML = '';
+    return;
+  }
   const title = ALERT_EVENTS.find(([kind]) => kind === selectedEvent)[1];
   $('ev-text').innerHTML = card(
-    `${L('Событие')}: ${title}`,
-    select(`ast_${selectedEvent}`, L('Стиль этого события'), {
-      '': `${L('Как у всех')} (${ALERT_STYLE_NAMES[S.astyle] || S.astyle})`,
-      ...ALERT_STYLE_NAMES
-    }) +
-      `<p class="hint">${L('Например, подписка — карта ассистента, рейд — Типпи, остальное — общий стиль из сетки выше.')}</p>` +
-      textField(`at_${selectedEvent}`, L('Заголовок'), ALERT_TITLES[selectedEvent]) +
+    `${L('Текст события')}: ${title}`,
+    textField(`at_${selectedEvent}`, L('Заголовок'), ALERT_TITLES[selectedEvent]) +
       textField(`ad_${selectedEvent}`, L('Подпись'), ALERT_THANKS[selectedEvent]) +
       `<p class="hint">${L('Пусто — стандартный текст. Не используется стилями «Отчёт SS13» и «Как тема чата».')}</p>`
   );
@@ -1658,7 +1661,7 @@ function renderControl() {
     $('gwin-screen-hint').hidden = S.gsrc !== 'screen';
   }
   // style settings cards: shown for the common style and for the selected event's own style
-  const shownStyles = [S.astyle, alertStyleFor(selectedEvent)];
+  const shownStyles = [S.astyle, alertStyleFor(eventKind())];
   for (const node of document.querySelectorAll('[data-show-style]')) node.hidden = !shownStyles.includes(node.dataset.showStyle);
   for (const node of document.querySelectorAll('[data-show-style-not]')) node.hidden = node.dataset.showStyleNot.split(' ').includes(S.astyle);
   for (const node of document.querySelectorAll('.evcolors')) node.classList.toggle('off', !S.evcol);
@@ -1671,7 +1674,7 @@ function renderControl() {
     button.classList.toggle('on', button.dataset.ev === selectedEvent);
     // events with their own style show it next to their name
     let tag = button.querySelector('.ev-style');
-    const own = S[`ast_${button.dataset.ev}`];
+    const own = button.dataset.ev === 'all' ? S.astyle : S[`ast_${button.dataset.ev}`];
     if (own && !tag) {
       tag = createEl('span', 'ev-style');
       button.append(tag);
@@ -1682,23 +1685,31 @@ function renderControl() {
     }
   }
   const preview = $('apv');
-  if (preview) preview.replaceChildren(createAlertPlate(sampleAlert(selectedEvent, 'CyberNeko'), alertStyleFor(selectedEvent)));
+  if (preview) preview.replaceChildren(createAlertPlate(sampleAlert(eventKind(), 'CyberNeko'), alertStyleFor(eventKind())));
 
   renderSs13();
 
   const styles = $('sgrid');
   if (styles) {
+    const all = selectedEvent === 'all';
+    const own = all ? '' : S[`ast_${selectedEvent}`] || '';
+    const eventTitle = all ? '' : ALERT_EVENTS.find(([kind]) => kind === selectedEvent)[1];
+    $('sgrid-hint').textContent = all
+      ? L('Общий стиль для всех оповещений. Чтобы дать одному событию свой стиль, выберите его в списке слева.')
+      : `${L('Стиль только для события')} «${eventTitle}». ${L('«Как у всех» — общий стиль')} (${ALERT_STYLE_NAMES[S.astyle] || S.astyle}).`;
+    const choices = all ? ALERT_STYLES : [SAME_AS_ALL, ...ALERT_STYLES];
     styles.replaceChildren(
-      ...ALERT_STYLES.map((style) => {
-        const own = S[`ast_${selectedEvent}`];
-        const button = createEl('button', `scard${style === S.astyle ? ' on' : ''}${own && style === own ? ' own' : ''}`);
-        if (own && style === own) button.title = L('Стиль выбранного события');
+      ...choices.map((style) => {
+        const selected = all ? style === S.astyle : style === (own || SAME_AS_ALL);
+        const button = createEl('button', `scard${selected ? ' on' : ''}${!all && own && style === own ? ' own' : ''}`);
         button.dataset.pickStyle = style;
         const mini = createEl('div', 'smini');
         mini.dataset.theme = S.theme;
         mini.dataset.cv = S.cv;
-        mini.append(createAlertPlate(sampleAlert(selectedEvent, 'username'), style));
-        button.append(mini, createEl('span', '', ALERT_STYLE_NAMES[style]));
+        const shown = style === SAME_AS_ALL ? S.astyle : style;
+        mini.append(createAlertPlate(sampleAlert(eventKind(), 'username'), shown));
+        const label = style === SAME_AS_ALL ? `${L('Как у всех')} · ${ALERT_STYLE_NAMES[S.astyle] || S.astyle}` : ALERT_STYLE_NAMES[style];
+        button.append(mini, createEl('span', '', label));
         return button;
       })
     );

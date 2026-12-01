@@ -472,5 +472,9 @@ const EN = {
   "Как у всех": "Same as all",
   "Например, подписка — карта ассистента, рейд — Типпи, остальное — общий стиль из сетки выше.": "For example: subscription — assistant ID card, raid — Tippy, the rest — the common style from the grid above.",
   "Стиль выбранного события": "Style of the selected event",
-  "Выберите звук для каждого оповещения. 📂 — взять файл с компьютера (или перетащите файл на строку): он скопируется в папку звуков. «Случайный» берёт любой файл из папки. У стилей «Карта ассистента» и «Типпи» свои звуки: при «Случайном» играют только они.": "Choose a sound for each alert. 📂 takes a file from your computer (or drop a file onto the row); it is copied into the sounds folder. Random picks any file from the folder. The Assistant ID card and Tippy styles have their own sounds: with Random only those play."
+  "Выберите звук для каждого оповещения. 📂 — взять файл с компьютера (или перетащите файл на строку): он скопируется в папку звуков. «Случайный» берёт любой файл из папки. У стилей «Карта ассистента» и «Типпи» свои звуки: при «Случайном» играют только они.": "Choose a sound for each alert. 📂 takes a file from your computer (or drop a file onto the row); it is copied into the sounds folder. Random picks any file from the folder. The Assistant ID card and Tippy styles have their own sounds: with Random only those play.",
+  "Все оповещения": "All alerts",
+  "Общий стиль для всех оповещений. Чтобы дать одному событию свой стиль, выберите его в списке слева.": "Common style for all alerts. To give one event its own style, select it in the list on the left.",
+  "Стиль только для события": "Style only for the event",
+  "«Как у всех» — общий стиль": "\"Same as all\" is the common style"
 };
