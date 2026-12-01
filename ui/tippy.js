@@ -9,6 +9,9 @@ const TIPPY_WADDLE_INTERVAL = 0.5; // seconds per step
 const TIPPY_QUEUE_LIMIT = 10;
 const TIPPY_STEP_GAIN = 0.45; // the game plays steps 7 dB quieter
 const TIPPY_ART = 'tippy/';
+const CUSTOM_SOUND_LIMIT = 10000; // a viewer's sound plays once, at most 10 s
+let tippyMediaBase = 'tippy-media/'; // where custom Tippy pictures/sounds are served from (set by startTippyPage)
+const tippyMediaUrl = (name) => (name ? `${tippyMediaBase}${encodeURIComponent(name)}` : '');
 
 const tippyWordCount = (text) => String(text).trim().split(/\s+/).filter(Boolean).length;
 // same formula as the game: 3 s + one second per three words (capped so a wall of text cannot block the queue)
@@ -28,42 +31,111 @@ function tippyRole(tags) {
 }
 
 // Length of the matched command (e.g. "!типпи"), or 0 when the message is not a Tippy command.
-function tippyCommandLength(text) {
+// Length of the matched command (e.g. "!типпи"), or 0 when the message does not start with one of `commands`.
+function commandLength(text, commands) {
   const lower = text.toLowerCase();
-  for (const command of splitList(S.tp_cmd || '')) {
+  for (const command of splitList(commands || '')) {
     if (lower === command || lower.startsWith(`${command} `)) return Array.from(command).length;
   }
   return 0;
 }
 
-function handleTippyCommand(login, name, text, tags) {
-  if (!OVERLAY || !api.tippy) return;
-  const commandLength = tippyCommandLength(text);
-  if (!commandLength) return;
+const tippyCommandLength = (text) => commandLength(text, S.tp_cmd);
+const customCooldowns = { last: 0, users: new Map() };
+const IMAGE_LINK = /\.(png|gif|webp|jpe?g)(\?|#|$)/i;
+const SOUND_LINK = /\.(mp3|ogg|wav|m4a)(\?|#|$)/i;
 
-  const role = tippyRole(tags);
-  if (!(S.tp_r_all || S[`tp_r_${role}`])) return;
-
-  // the streamer and moderators are never held back by the pauses
+// Rights and pauses shared by both commands; the streamer and moderators are never paused.
+function tippyAllowed(prefix, cooldowns, login, role) {
+  if (!(S[`${prefix}_r_all`] || S[`${prefix}_r_${role}`])) return false;
   const now = Date.now();
-  if (role !== 'bc' && role !== 'mod') {
-    if (now - tippyCooldowns.last < S.tp_cd * 1000) return;
-    if (now - (tippyCooldowns.users.get(login) || 0) < S.tp_ucd * 1000) return;
-  }
+  if (role === 'bc' || role === 'mod') return true;
+  if (now - cooldowns.last < S[`${prefix}_cd`] * 1000) return false;
+  return now - (cooldowns.users.get(login) || 0) >= S[`${prefix}_ucd`] * 1000;
+}
 
+function tippyBody(text, length, emotes, max) {
   const chars = Array.from(text);
-  let start = commandLength;
+  let start = length;
   while (start < chars.length && /\s/.test(chars[start])) start += 1;
   let body = chars.slice(start);
-  if (!body.length) return;
-  const cut = body.length > S.tp_max;
-  if (cut) body = body.slice(0, S.tp_max);
+  const cut = body.length > max;
+  if (cut) body = body.slice(0, max);
   const message = body.join('');
+  const segments = messageSegments(message, emotes, start);
+  if (cut) segments.push({ t: '…' });
+  return { message, segments, start };
+}
 
+// "!кастомтиппи-стоп / -выкл / -вкл" (and -stop / -off / -on) for the streamer and moderators.
+function customTippyModeration(lower, role) {
+  const base = splitList(S.tpc_cmd || '')[0];
+  if (!base || !lower.startsWith(`${base}-`)) return false;
+  if (role !== 'bc' && role !== 'mod') return true;
+  const action = lower.slice(base.length + 1).trim();
+  if (['стоп', 'stop'].includes(action)) api.tippyControl('stop');
+  else if (['выкл', 'off'].includes(action)) {
+    S.tpc_on = false;
+    save();
+    api.tippyControl('stop');
+  } else if (['вкл', 'on'].includes(action)) {
+    S.tpc_on = true;
+    save();
+  }
+  return true;
+}
+
+// Leading links of a custom Tippy message: up to one picture and one sound, in any order.
+function customTippyLinks(message) {
+  const words = message.split(/(\s+)/);
+  let imageUrl = '';
+  let soundUrl = '';
+  let used = 0;
+  for (let index = 0; index < words.length && (!imageUrl || !soundUrl); index += 1) {
+    const word = words[index];
+    if (!word.trim()) {
+      used += word.length;
+      continue;
+    }
+    if (!/^https?:\/\/\S+$/i.test(word)) break;
+    if (SOUND_LINK.test(word) && !soundUrl) soundUrl = word;
+    else if (!imageUrl && !SOUND_LINK.test(word)) imageUrl = word;
+    else if (!soundUrl) soundUrl = word;
+    else break;
+    used += word.length;
+  }
+  return { imageUrl, soundUrl, used };
+}
+
+function handleTippyCommand(login, name, text, tags) {
+  if (!OVERLAY || !api.tippy) return;
+  const role = tippyRole(tags);
+  const lower = text.toLowerCase();
+  if (customTippyModeration(lower, role)) return;
+
+  const customLength = commandLength(text, S.tpc_cmd);
+  if (customLength) {
+    if (!S.tpc_on || splitList(S.tpc_ban || '').map((item) => item.replace(/^@/, '')).includes(login)) return;
+    if (!tippyAllowed('tpc', customCooldowns, login, role)) return;
+    const raw = tippyBody(text, customLength, '', 2000).message;
+    const links = customTippyLinks(raw);
+    if (!links.imageUrl && !links.soundUrl) return;
+    const restStart = customLength + (Array.from(text).length - customLength - Array.from(raw).length) + Array.from(raw.slice(0, links.used)).length;
+    const { message, segments } = tippyBody(text, restStart, tags.emotes, S.tp_max);
+    const now = Date.now();
+    customCooldowns.last = now;
+    customCooldowns.users.set(login, now);
+    api.tippyCustom({ user: name, login, text: message, segments, imageUrl: links.imageUrl, soundUrl: links.soundUrl });
+    return;
+  }
+
+  const length = tippyCommandLength(text);
+  if (!length || !tippyAllowed('tp', tippyCooldowns, login, role)) return;
+  const { message, segments } = tippyBody(text, length, tags.emotes, S.tp_max);
+  if (!message) return;
+  const now = Date.now();
   tippyCooldowns.last = now;
   tippyCooldowns.users.set(login, now);
-  const segments = messageSegments(message, tags.emotes, start);
-  if (cut) segments.push({ t: '…' });
   api.tippy({ user: name, text: message, segments });
 }
 
@@ -98,7 +170,7 @@ class TippyStage {
   }
 
   enqueue(tip) {
-    if (!tip || !(tip.text || (tip.segments && tip.segments.length))) return;
+    if (!tip || !(tip.text || (tip.segments && tip.segments.length) || tip.image || tip.sound)) return;
     if (this.queue.length >= TIPPY_QUEUE_LIMIT) return;
     this.queue.push(tip);
     if (this.state === 'hidden') this.next();
@@ -117,6 +189,13 @@ class TippyStage {
     if (tip.segments && tip.segments.length) appendSegments(this.text, tip.segments);
     else this.text.textContent = tip.text || '';
     this.speakTime = tip.speakTime || tippySpeakTime(tip.text || this.text.textContent);
+    this.bubbleEmpty = !(tip.text || (tip.segments && tip.segments.length) || (this.showNick() && tip.user));
+    // custom Tippy: the viewer's picture replaces the clown in every pose; their sound plays once when it speaks
+    this.customImage = tippyMediaUrl(tip.image);
+    this.customSound = tippyMediaUrl(tip.sound);
+    this.sprite.classList.toggle('custom', Boolean(this.customImage));
+    this.sprite.style.width = this.customImage ? `${S.tpc_size}px` : '';
+    this.sprite.style.height = this.customImage ? `${S.tpc_size}px` : '';
     this.enter('revealing');
     this.actor.hidden = false;
     this.last = performance.now();
@@ -136,16 +215,38 @@ class TippyStage {
       this.remaining = this.speakTime;
       this.rotation = 0;
       this.setSprite('down');
-      this.bubble.hidden = false;
+      this.bubble.hidden = this.bubbleEmpty;
+      this.playCustomSound();
     } else if (state === 'hiding') {
       this.remaining = TIPPY_SLIDE_TIME;
       this.setSprite('right');
       this.bubble.hidden = true;
+      this.stopCustomSound();
+    }
+  }
+
+  playCustomSound() {
+    this.stopCustomSound();
+    // the viewer's sound follows the Tippy volume even when the clown's footsteps are switched off
+    const volume = S.tp_vol / 100;
+    if (!this.customSound || !this.sound || volume <= 0) return;
+    const audio = new Audio(this.customSound);
+    audio.volume = Math.min(1, volume);
+    audio.play().catch(() => {});
+    this.customAudio = audio;
+    this.customAudioTimer = setTimeout(() => this.stopCustomSound(), CUSTOM_SOUND_LIMIT);
+  }
+
+  stopCustomSound() {
+    clearTimeout(this.customAudioTimer);
+    if (this.customAudio) {
+      this.customAudio.pause();
+      this.customAudio = null;
     }
   }
 
   setSprite(name) {
-    const src = `${TIPPY_ART}${name}.png`;
+    const src = this.customImage || `${TIPPY_ART}${name}.png`;
     if (!this.sprite.src.endsWith(src)) this.sprite.src = src;
   }
 
@@ -204,6 +305,7 @@ class TippyStage {
   }
 
   clear() {
+    this.stopCustomSound();
     this.queue = [];
     cancelAnimationFrame(this.frame);
     this.state = 'hidden';
@@ -215,6 +317,14 @@ function startTippyPage() {
   const root = createEl('div', 'tp-stage');
   document.body.append(root);
   const stage = new TippyStage(root);
+  // app window: the cache folder as a file URL; OBS: the local server's /tippy-media/
+  if (OBS) tippyMediaBase = '/tippy-media/';
+  else if (api.tippyMediaBase) api.tippyMediaBase().then((base) => (tippyMediaBase = base));
   if (api.onTippy) api.onTippy((tip) => stage.enqueue(tip));
+  if (api.onTippyControl) {
+    api.onTippyControl((command) => {
+      if (command === 'stop') stage.clear();
+    });
+  }
   return stage;
 }

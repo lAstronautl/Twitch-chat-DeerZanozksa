@@ -1170,3 +1170,7 @@ body.tippy-mode #drag {
 .ap.tpa .tp-bubble {
   flex: 0 1 300px;
 }
+.tp-sprite.custom {
+  object-fit: contain;
+  image-rendering: auto;
+}

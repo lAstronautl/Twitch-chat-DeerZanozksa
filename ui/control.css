@@ -181,7 +181,7 @@ svg {
   }
 }
 .card[data-grow] {
-  flex: 1;
+  flex: 1 0 auto; /* grows to fill the column but never shrinks under its content */
   display: flex;
   flex-direction: column;
   min-height: 360px;
@@ -1073,4 +1073,44 @@ ul.notes li {
   content: '✓★';
   width: 26px;
   border-radius: 8px;
+}
+
+/* ---------- custom Tippy ---------- */
+.hint.warn {
+  color: #ffb347;
+}
+.tpc-row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 0;
+  border-bottom: 1px solid #1e1c28;
+}
+.tpc-row:last-child {
+  border-bottom: 0;
+}
+.tpc-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #0d0c13;
+}
+.tpc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+.tpc-info code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-muted);
+  font: 11px 'Share Tech Mono',Consolas,monospace;
+}
+.tpc-err {
+  color: #ff8a8a;
 }

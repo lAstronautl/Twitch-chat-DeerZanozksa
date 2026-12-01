@@ -656,6 +656,24 @@ function tippyPage() {
           toggle('tp_snd', L('Звук шагов клоуна')) +
           slider('tp_vol', L('Громкость'), 0, 100, '%')
       )}
+      ${card(
+        L('Кастомный Типпи'),
+        `<p class="hint">${L('Зритель сам даёт картинку и звук ссылками: «!кастомтиппи https://…/кот.gif https://…/мяу.mp3 всем привет». Ссылки в любом порядке, звук необязателен. Картинка заменяет клоуна, звук играет один раз, когда Типпи заговорит (до 10 с).')}</p>
+        <p class="hint warn">${L('Картинки и звуки зрителей попадают в эфир сразу, без проверки. Модераторы могут быстро остановить: «!кастомтиппи-стоп», выключить: «!кастомтиппи-выкл», включить: «!кастомтиппи-вкл».')}</p>` +
+          toggle('tpc_on', L('Команда включена')) +
+          textField('tpc_cmd', L('Команда (несколько — через запятую)'), '!кастомтиппи, !ctippy') +
+          `<div class="field"><span>${L('Кто может вызывать')}</span></div>` +
+          roles.map(([key, label]) => check(key.replace('tp_', 'tpc_'), label)).join('') +
+          slider('tpc_cd', L('Пауза между любыми вызовами'), 0, 600, L('сек.')) +
+          slider('tpc_ucd', L('Пауза для одного зрителя'), 0, 1800, L('сек.')) +
+          slider('tpc_size', L('Размер картинки'), 64, 400, 'px') +
+          chips('tpc_ban', L('Запрещённые зрители'), L('Введите ник и нажмите Enter')) +
+          `<button class="btn ghost wide" id="tpc-stop">${L('Скрыть текущего Типпи и очистить очередь')}</button>
+          <div class="field"><span>${L('Тест')}</span></div>
+          <input type="text" id="tpc-test-image" placeholder="${L('Ссылка на картинку (png, gif, webp, jpg)')}">
+          <input type="text" id="tpc-test-sound" placeholder="${L('Ссылка на звук (mp3, ogg, wav), необязательно')}" style="margin-top:6px">
+          <button class="btn wide" id="tpc-test" style="margin-top:8px">${L('Показать кастомного Типпи')}</button>`
+      )}
       <p class="hint">${L('Спрайт клоуна, звуки шагов и фон облачка взяты из StarHorizon (Space Station 14), лицензия CC-BY-SA 3.0.')}</p>
     </div>
     <div class="col">
@@ -665,6 +683,7 @@ function tippyPage() {
         <button class="btn ghost wide" id="tp-preview-play">▶ ${L('Проиграть здесь')}</button>`,
         'data-grow'
       )}
+      ${card(L('Последние кастомные Типпи'), '<div id="tpc-recent"><p class="hint">—</p></div>')}
     </div>
   </div>`;
 }
@@ -1276,6 +1295,24 @@ function wireControl() {
     const text = $('tp-test-text').value.trim() || L(TIPPY_SAMPLE);
     api.tippyTest({ user: L('Тестовый зритель'), text, segments: [{ t: text }] });
   };
+  $('tpc-stop').onclick = () => api.tippyControl('stop');
+  $('tpc-test').onclick = () => {
+    const imageUrl = $('tpc-test-image').value.trim();
+    const soundUrl = $('tpc-test-sound').value.trim();
+    if (!imageUrl && !soundUrl) return notify(L('Вставьте ссылку на картинку или звук'));
+    const text = $('tp-test-text').value.trim() || L(TIPPY_SAMPLE);
+    api.tippyCustom({ user: L('Тестовый зритель'), login: 'test', text, segments: [{ t: text }], imageUrl, soundUrl }, true);
+    notify(L('Скачиваю и показываю…'));
+  };
+  api.tippyMediaBase().then((base) => {
+    tippyMediaBase = base;
+  });
+  api.tippyRecent().then(renderTippyRecent);
+  api.onTippyRecent(renderTippyRecent);
+  $('tpc-recent').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ban]');
+    if (button) addChips('tpc_ban', button.dataset.ban);
+  });
   $('tp-preview-play').onclick = () => {
     if (!tippyPreview) tippyPreview = new TippyStage($('tp-preview'), { scale: 0.75 });
     const text = $('tp-test-text').value.trim() || L(TIPPY_SAMPLE);
@@ -1426,6 +1463,38 @@ function showGlassThumb() {
   const item = glassWindows.find((entry) => entry.name === S.gwin);
   $('gwin-thumb').src = (item && item.thumbnail) || '';
   $('gwin-thumb').hidden = !(item && item.thumbnail);
+}
+
+function renderTippyRecent(list) {
+  const box = $('tpc-recent');
+  if (!box) return;
+  box.textContent = '';
+  if (!list || !list.length) {
+    box.append(createEl('p', 'hint', L('Пока никто не вызывал.')));
+    return;
+  }
+  for (const item of list) {
+    const row = createEl('div', 'tpc-row');
+    const thumb = createEl('img', 'tpc-thumb');
+    thumb.alt = '';
+    if (item.image) thumb.src = tippyMediaUrl(item.image);
+    else thumb.src = 'tippy/down.png';
+    const info = createEl('div', 'tpc-info');
+    const time = new Date(item.time).toTimeString().slice(0, 5);
+    info.append(createEl('b', '', `${time} · ${item.user}`), createEl('span', '', item.text || ''));
+    for (const [label, url] of [[L('картинка'), item.imageUrl], [L('звук'), item.soundUrl]]) {
+      if (url) info.append(createEl('code', '', `${label}: ${url}`));
+    }
+    if (item.errors && item.errors.length) info.append(createEl('span', 'tpc-err', `${L('Не загрузилось')}: ${item.errors.join('; ')}`));
+    row.append(thumb, info);
+    if (item.login && item.login !== 'test') {
+      const ban = createEl('button', 'mini-btn', '⛔');
+      ban.title = L('Запретить зрителю');
+      ban.dataset.ban = item.login;
+      row.append(ban);
+    }
+    box.append(row);
+  }
 }
 
 function showTab(id) {

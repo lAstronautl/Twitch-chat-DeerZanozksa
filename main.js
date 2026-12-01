@@ -21,6 +21,7 @@ const { createObsServer } = require('./obs-server');
 const { createTwitchAuth } = require('./twitch');
 const { createDonationAlerts } = require('./donationalerts');
 const { createUpdater } = require('./updater');
+const { createMediaFetcher } = require('./media-fetch');
 
 const UI_DIR = path.join(__dirname, 'ui');
 const UI_PAGE = path.join(UI_DIR, 'index.html');
@@ -47,6 +48,9 @@ let obsServer = null;
 let twitch = null;
 let donations = null;
 let updater = null;
+let mediaFetcher = null;
+const tippyRecent = [];
+const TIPPY_RECENT_LIMIT = 20;
 let firstRun = false;
 let updateNotified = '';
 let clickThrough = false;
@@ -71,7 +75,8 @@ function resolvePaths(dataDir) {
     twitchAuth: path.join(dataDir, 'twitch-auth.json'),
     daAuth: path.join(dataDir, 'da-auth.json'),
     log: path.join(dataDir, 'error.log'),
-    sounds: path.join(dataDir, 'sounds')
+    sounds: path.join(dataDir, 'sounds'),
+    tippyMedia: path.join(dataDir, 'tippy-media')
   };
 }
 
@@ -233,6 +238,45 @@ function relayTippy(tip) {
   if (!isAlive(tippyWindow)) return false;
   tippyWindow.webContents.send('tippy', tip);
   return true;
+}
+
+// Custom Tippy: the viewer's picture/sound links are downloaded first (see media-fetch.js), then Tippy goes on air.
+// A link that fails is dropped: Tippy comes out as the clown and/or silent, the text is kept.
+async function relayCustomTippy(tip, test = false) {
+  const fetchOne = async (url, kind) => {
+    if (!url) return { name: '', error: '' };
+    try {
+      return { name: await mediaFetcher.fetchMedia(String(url), kind), error: '' };
+    } catch (error) {
+      log(`custom tippy ${kind}: ${url} — ${error.message}`);
+      return { name: '', error: error.message };
+    }
+  };
+  const [image, sound] = await Promise.all([fetchOne(tip.imageUrl, 'image'), fetchOne(tip.soundUrl, 'sound')]);
+  const payload = { user: tip.user, text: tip.text, segments: tip.segments, image: image.name, sound: sound.name };
+  tippyRecent.unshift({
+    user: tip.user,
+    login: tip.login || '',
+    text: String(tip.text || '').slice(0, 200),
+    imageUrl: tip.imageUrl || '',
+    soundUrl: tip.soundUrl || '',
+    image: image.name,
+    sound: sound.name,
+    errors: [image.error, sound.error].filter(Boolean),
+    time: Date.now()
+  });
+  tippyRecent.length = Math.min(tippyRecent.length, TIPPY_RECENT_LIMIT);
+  if (isAlive(control)) control.webContents.send('tippy:recent', tippyRecent);
+  if (!relayTippy(payload) && test && !obsServer.hasViewer('tippy')) {
+    openTippy();
+    setTimeout(() => relayTippy(payload), TIPPY_TEST_DELAY);
+  }
+}
+
+// stop: hide the current Tippy and drop the queue (moderators' quick switch)
+function relayTippyControl(command) {
+  obsServer.broadcast('tippyctl', JSON.stringify(command));
+  if (isAlive(tippyWindow)) tippyWindow.webContents.send('tippyctl', command);
 }
 
 function toggleAlerts() {
@@ -453,6 +497,10 @@ function registerAlertIpc() {
   ipcMain.handle('alert', (_event, alert) => relayAlert(alert) || obsServer.hasAlertViewer());
   ipcMain.on('alertFwd', (_event, alert) => obsServer.broadcast('alert', JSON.stringify(alert)));
   ipcMain.on('tippy', (_event, tip) => relayTippy(tip));
+  ipcMain.on('tippy:custom', (_event, tip, test) => relayCustomTippy(tip || {}, Boolean(test)));
+  ipcMain.on('tippy:control', (_event, command) => relayTippyControl(String(command)));
+  ipcMain.handle('tippy:recent', () => tippyRecent);
+  ipcMain.handle('tippy:mediaBase', () => `${require('url').pathToFileURL(paths.tippyMedia).href}/`);
   ipcMain.on('tippyTest', (_event, tip) => {
     if (relayTippy(tip) || obsServer.hasViewer('tippy')) return;
     openTippy();
@@ -614,6 +662,12 @@ function start() {
     openExternal: (url) => shell.openExternal(url),
     getRedirectUri: redirectUri
   });
+  mediaFetcher = createMediaFetcher({
+    dir: paths.tippyMedia,
+    log,
+    // only for automated tests with a local media server; never set for normal use
+    allowPrivate: process.env.TWITCHCHAT_MEDIA_ALLOW_PRIVATE === '1'
+  });
   updater = createUpdater({ log, onState: onUpdateState, isEnabled: () => config.upAuto !== false });
   obsServer = createObsServer({
     uiDir: UI_DIR,
@@ -621,6 +675,7 @@ function start() {
     getConfig: () => config,
     portFile: paths.obsPort,
     log,
+    mediaDir: () => paths.tippyMedia,
     onDaCallback: async (params) => {
       const result = await donations.handleCallback(params);
       if (!result.ok) return result;

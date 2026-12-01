@@ -16,6 +16,7 @@ const AUDIO_TYPES = {
   '.wav': 'audio/wav',
   '.m4a': 'audio/mp4'
 };
+const MEDIA_IMAGE_TYPES = { '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost):\d+$/;
 const FIRST_PORT = 7878;
 const PORT_ATTEMPTS = 20;
@@ -62,7 +63,7 @@ function replyPage(res, title, text, ok) {
 <h2 style="margin:0 0 10px;color:${ok ? '#3ddc84' : '#ff6b6b'}">${escapeHtml(title)}</h2><p style="margin:0">${escapeHtml(text)}</p></div></body>`);
 }
 
-function createObsServer({ uiDir, library, getConfig, portFile, log, onDaCallback }) {
+function createObsServer({ uiDir, library, getConfig, portFile, log, onDaCallback, mediaDir }) {
   const viewers = new Set();
   let port = 0;
 
@@ -112,6 +113,13 @@ function createObsServer({ uiDir, library, getConfig, portFile, log, onDaCallbac
       const type = AUDIO_TYPES[path.extname(name).toLowerCase()];
       if (!type || name !== path.basename(name) || name.startsWith('.')) return reply(res, 404);
       return serveFile(res, path.join(dir, name), type);
+    }
+    // viewers' custom Tippy pictures/sounds (downloaded and checked by media-fetch.js)
+    if (pathname.startsWith('/tippy-media/') && mediaDir) {
+      const file = resolveInside(mediaDir(), pathname.slice('/tippy-media/'.length));
+      const ext = file && path.extname(file).toLowerCase();
+      const type = ext && (AUDIO_TYPES[ext] || MEDIA_IMAGE_TYPES[ext]);
+      return type ? serveFile(res, file, type) : reply(res, 404);
     }
     if (pathname.startsWith('/snd/')) {
       const file = resolveInside(library.root, pathname.slice(5));
