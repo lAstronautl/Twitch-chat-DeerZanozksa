@@ -128,6 +128,7 @@ function sampleAlert(kind, user = L('Тестовый зритель')) {
 
 function dispatchAlert(alert) {
   if (!alert) return;
+  forwardAlertToVrc(alert);
   api.alert(alert).then((handledElsewhere) => {
     if (!handledElsewhere) playAlertSound(alert.kind);
   });
@@ -226,32 +227,18 @@ function createStyledPlate(alert, style) {
 const alertTitle = (kind) => S[`at_${kind}`] || ALERT_TITLES[kind] || ALERT_TITLES.sub;
 const alertThanks = (kind) => S[`ad_${kind}`] || ALERT_THANKS[kind] || ALERT_THANKS.sub;
 
-// "Assistant ID card": a big card drawn after the SS14 passenger ID sprite, with the viewer's name on it.
+// "Assistant ID card": a pixel Nanotrasen pass (drawn after the streamer's mockup) with the viewer's name on it.
 function createIdCardPlate(alert) {
-  const kind = ALERT_KINDS.includes(alert.kind) ? alert.kind : 'sub';
   const plate = createEl('div', 'ap idc');
   plate.dataset.as = 'idcard';
-  const badge = createEl('div', 'idc-badge', 'A');
-  const fields = createEl('div', 'idc-fields');
-  fields.append(
-    createEl('div', 'idc-org', 'NANOTRASEN · ID'),
-    createEl('div', 'idc-name', alert.user || alert.text),
-    createEl('div', 'idc-job', `${L('Должность')}: ${L('Ассистент')}`),
-    createEl('div', 'idc-event', [alertTitle(kind), alert.user ? alert.detail : ''].filter(Boolean).join(' · '))
-  );
-  const chip = createEl('div', 'idc-chip');
-  const sprite = createEl('img', 'idc-sprite');
-  sprite.src = 'alerts/idcard/card.png';
-  sprite.alt = '';
-  const number = createEl('div', 'idc-no', `№ ${String(Math.abs(hashText(alert.user || alert.text)) % 1000000).padStart(6, '0')}`);
-  plate.append(badge, fields, chip, sprite, number);
+  const name = String(alert.user || alert.text || '');
+  const text = createEl('div', 'idc-text');
+  const nameEl = createEl('div', 'idc-name', name);
+  // Twitch names are up to 25 characters: smaller type for longer ones so they stay in the window
+  nameEl.dataset.len = name.length > 16 ? 'long' : name.length > 10 ? 'mid' : 'short';
+  text.append(nameEl, createEl('div', 'idc-pass', L('Пропуск на объекты Нанотрейзен')));
+  plate.append(text);
   return plate;
-}
-
-function hashText(text) {
-  let hash = 0;
-  for (const char of String(text)) hash = (hash * 31 + char.codePointAt(0)) | 0;
-  return hash;
 }
 
 // Tippy as an alert: the speech bubble text.
@@ -270,7 +257,7 @@ function createTippyPreviewPlate(alert) {
   const bubble = createEl('div', 'tp-bubble');
   bubble.append(createEl('div', 'tp-nick', tip.user), createEl('div', 'tp-text', tip.text));
   const sprite = createEl('img', 'tp-sprite');
-  sprite.src = 'tippy/down.png';
+  sprite.src = `${tippyCharacter(S.tp_char).art}down.png`;
   sprite.alt = '';
   plate.append(bubble, sprite);
   return plate;

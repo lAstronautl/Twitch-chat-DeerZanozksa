@@ -11,6 +11,7 @@ const ICONS = {
   tippy: svg('<circle cx="12" cy="8" r="4"/><path d="M8 7c-2-1-3-3-1-4M16 7c2-1 3-3 1-4"/><path d="M6 21c0-4 3-7 6-7s6 3 6 7"/>'),
   ss13: svg('<path d="M5 12a7 7 0 0 1 14 0"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="12" r="1"/><path d="M12 13v8M9 21h6"/>'),
   obs: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>'),
+  vrchat: svg('<path d="M3 9a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3l-2-2h-2l-2 2H6a3 3 0 0 1-3-3z"/><circle cx="8.5" cy="11.5" r="1.5"/><circle cx="15.5" cy="11.5" r="1.5"/>'),
   settings: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
   twitch: svg('<path d="M4 3h16v11l-5 5h-4l-3 3H6v-3H4z"/><path d="M10 8v4M15 8v4"/>'),
   download: svg('<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'),
@@ -28,6 +29,7 @@ const TABS = [
   ['tippy', L('Типпи')],
   ['ss13', 'SS13'],
   ['obs', 'OBS'],
+  ['vrchat', 'VRChat'],
   ['settings', L('Настройки')]
 ];
 
@@ -56,7 +58,7 @@ const ALERT_STYLE_NAMES = {
 
 const FONTS = ['Inter', 'Press Start 2P', 'Segoe UI', 'Quicksand', 'Rajdhani', 'Share Tech Mono', 'Cinzel', 'Verdana', 'Georgia', 'Consolas', 'Comic Sans MS'];
 
-const THEME_KEYS = ['cv', 'pbo', 'fs', 'font', 'tc', 'bg', 'bgo', 'ac', 'rad', 'bw', 'ncol', 'css', 'gfps', 'gblur', 'glens', 'gtint'];
+const THEME_KEYS = ['cv', 'layout', 'pbo', 'fs', 'font', 'tc', 'bg', 'bgo', 'ac', 'rad', 'bw', 'ncol', 'css', 'gfps', 'gblur', 'glens', 'gtint'];
 const ALERT_STYLE_KEYS = ['ab_bg', 'ab_bgo', 'ab_bd', 'ab_tc', 'ab_uc', 'ab_rad', 'ab_bw', 'ab_font', 'ab_icon', 'acss'];
 
 const PREVIEW_MESSAGES = [
@@ -190,8 +192,8 @@ function mainPage() {
         textField('channel', L('Канал(ы) Twitch (несколько — через запятую)'), 'yourchannel') +
           `<div class="conn"><span class="dot" data-status-dot></span><span data-status-text></span>
           <span class="sp"></span>
-          <button class="btn" id="btn-connect"></button>
-          <button class="btn ghost" id="btn-demo">${L('Демо')}</button></div>`
+          <button class="btn" id="btn-connect"></button></div>` +
+          toggle('demo', L('Демо-режим (примеры сообщений вместо канала)'))
       )}
       ${card(
         L('Язык и тема'),
@@ -260,6 +262,7 @@ function lookPage() {
             ${slider('bgo', L('Прозрачность фона'), 0, 100, '%')}
           </div>
           <div>
+            ${select('layout', L('Вид сообщения'), { inline: L('В строку: ник и текст'), stacked: L('Ник сверху, текст снизу') })}
             ${colorField('ac', L('Акцентный цвет'))}
             ${slider('rad', L('Радиус углов'), 0, 30, 'px')}
             ${slider('bw', L('Толщина рамки'), 0, 6, 'px')}
@@ -591,6 +594,7 @@ function renderSs13() {
   const box = $('ss-preview');
   if (!box) return;
   box.dataset.cv = S.cv;
+  box.dataset.layout = S.layout;
   const typed = $('ss-try').value.trim();
   const samples = [...SS13_SAMPLES.map(([name, color, badges, text]) => [name, color, badges, L(text)])];
   if (typed) samples.push([L('Вы'), '#ffffff', '', typed]);
@@ -651,14 +655,15 @@ function tippyPage() {
           `<p class="hint">${L('Стример и модераторы вызывают без пауз.')}</p>`
       )}
       ${card(
-        L('Облачко и звук'),
-        check('tp_nick', L('Показывать ник зрителя в облачке')) +
-          toggle('tp_snd', L('Звук шагов клоуна')) +
+        L('Персонаж, облачко и звук'),
+        select('tp_char', L('Персонаж'), { clown: L('Клоун (Space Station 14)'), cat: L('Котик (Frontier)') }) +
+          check('tp_nick', L('Показывать ник зрителя в облачке')) +
+          toggle('tp_snd', L('Звук шагов (у котика — мяуканье)')) +
           slider('tp_vol', L('Громкость'), 0, 100, '%')
       )}
       ${card(
         L('Кастомный Типпи'),
-        `<p class="hint">${L('Зритель сам даёт картинку и звук ссылками: «!кастомтиппи https://…/кот.gif https://…/мяу.mp3 всем привет». Ссылки в любом порядке, звук необязателен. Картинка заменяет клоуна, звук играет один раз, когда Типпи заговорит (до 10 с).')}</p>
+        `<p class="hint">${L('Зритель сам даёт картинку и звук ссылками: «!кастомтиппи https://…/кот.gif https://…/мяу.mp3 всем привет». Ссылки в любом порядке, звук необязателен. Картинка заменяет клоуна, звук заменяет звук шагов (каждый шаг до 3 с).')}</p>
         <p class="hint warn">${L('Картинки и звуки зрителей попадают в эфир сразу, без проверки. Модераторы могут быстро остановить: «!кастомтиппи-стоп», выключить: «!кастомтиппи-выкл», включить: «!кастомтиппи-вкл».')}</p>` +
           toggle('tpc_on', L('Команда включена')) +
           textField('tpc_cmd', L('Команда (несколько — через запятую)'), '!кастомтиппи, !ctippy') +
@@ -674,7 +679,7 @@ function tippyPage() {
           <input type="text" id="tpc-test-sound" placeholder="${L('Ссылка на звук (mp3, ogg, wav), необязательно')}" style="margin-top:6px">
           <button class="btn wide" id="tpc-test" style="margin-top:8px">${L('Показать кастомного Типпи')}</button>`
       )}
-      <p class="hint">${L('Спрайт клоуна, звуки шагов и фон облачка взяты из StarHorizon (Space Station 14), лицензия CC-BY-SA 3.0.')}</p>
+      <p class="hint">${L('Спрайты клоуна и котика, звуки шагов и фон облачка взяты из StarHorizon (Space Station 14 / Frontier), лицензия CC-BY-SA 3.0; мяуканье — CC-BY 3.0 (TRNGLE, freesound.org).')}</p>
     </div>
     <div class="col">
       ${card(
@@ -686,6 +691,63 @@ function tippyPage() {
       ${card(L('Последние кастомные Типпи'), '<div id="tpc-recent"><p class="hint">—</p></div>')}
     </div>
   </div>`;
+}
+
+function vrchatPage() {
+  return `<div class="cols">
+    <div class="col">
+      ${card(
+        L('Чатбокс VRChat'),
+        `<p class="hint">${L('Сообщения и оповещения Twitch появляются в чатбоксе над вашим аватаром, его видят все в инстансе. Работает и в VR, и на ПК.')}</p>` +
+          toggle('vrc_on', L('Отправлять в чатбокс VRChat')) +
+          check('vrc_chat', L('Сообщения чата')) +
+          check('vrc_alerts', L('Оповещения (подписки, рейды, биты, фолловеры, донаты)')) +
+          check('vrc_sfx', L('Звук уведомления чатбокса')) +
+          `<p class="hint">${L('В VRChat включите OSC: меню действий (Action Menu) → Options → OSC → Enabled.')}</p>`
+      )}
+      ${card(
+        L('Что попадает в чатбокс'),
+        textField('vrc_fmt', L('Формат строки ({nick} — ник, {text} — сообщение)'), '{nick}: {text}') +
+          select('vrc_role', L('Чьи сообщения'), {
+            all: L('Все зрители'),
+            sub: L('Подписчики, VIP, модераторы и стример'),
+            vip: L('VIP, модераторы и стример'),
+            mod: L('Только модераторы и стример')
+          }) +
+          check('vrc_cmd', L('Не отправлять команды (сообщения с «!»)')) +
+          slider('vrc_lines', L('Сообщений в чатбоксе сразу'), 1, 9) +
+          slider('vrc_int', L('Обновлять не чаще, чем раз в'), 2, 10, L('сек.')) +
+          `<p class="hint">${L('В чатбоксе помещается 144 символа и до 9 строк: показываются самые новые сообщения, что влезают. Оповещение показывается отдельно 6 секунд. VRChat глушит чатбоксы, которые обновляются слишком часто, поэтому быстрее чем раз в 2 секунды нельзя.')}</p>`
+      )}
+    </div>
+    <div class="col">
+      ${card(
+        L('Проверка'),
+        `<label class="field"><span>${L('Текст')}</span><input type="text" id="vrc-test-text" placeholder="${esc(L('Привет из Twitch Chat!'))}"></label>
+        <button class="btn wide" id="vrc-test">${L('Отправить в чатбокс')}</button>
+        <div class="field"><span>${L('Последнее отправленное')}</span></div>
+        <pre class="vrc-last" id="vrc-last">—</pre>
+        <p class="hint" id="vrc-status"></p>`
+      )}
+      ${card(
+        L('Подключение'),
+        textField('vrc_host', L('Адрес'), '127.0.0.1') +
+          textField('vrc_port', L('Порт'), '9000') +
+          `<p class="hint">${L('Обычно менять не нужно: VRChat слушает 127.0.0.1, порт 9000. Другой адрес нужен, если VRChat запущен на другом компьютере.')}</p>`
+      )}
+    </div>
+  </div>`;
+}
+
+function renderVrcState(state) {
+  if (!state || !$('vrc-last')) return;
+  $('vrc-last').textContent = state.text || '—';
+  $('vrc-status').textContent = state.error
+    ? `${L('Ошибка отправки')}: ${state.error}`
+    : state.sentAt
+      ? `${L('Отправлено в')} ${new Date(state.sentAt).toTimeString().slice(0, 8)}`
+      : '';
+  $('vrc-status').classList.toggle('warn', Boolean(state.error));
 }
 
 function obsPage() {
@@ -780,6 +842,13 @@ const THEME_OPTIONS = () => ({
   gothic: L('Готика'),
   mini: L('Минимализм'),
   ss13: 'Space Station 13',
+  sakura: L('Сакура 🌸'),
+  clouds: L('Облачка ☁'),
+  kitty: L('Котики 🐾'),
+  candy: L('Конфетка 🍬'),
+  souls: L('Тёмное фэнтези (в духе souls-игр)'),
+  nordic: L('Северная сага (нордическое RPG)'),
+  jrpg: L('Пиксель-RPG (окно диалога)'),
   custom: L('Своя')
 });
 
@@ -793,6 +862,13 @@ const THEME_SHORT = () => ({
   gothic: L('Готика'),
   mini: L('Минимализм'),
   ss13: 'Space Station 13',
+  sakura: L('Сакура'),
+  clouds: L('Облачка'),
+  kitty: L('Котики'),
+  candy: L('Конфетка'),
+  souls: L('Тёмное фэнтези'),
+  nordic: L('Северная сага'),
+  jrpg: L('Пиксель-RPG'),
   custom: L('Своя')
 });
 
@@ -803,7 +879,7 @@ function buildControl() {
   $('tabs').innerHTML = TABS.map(
     ([id, title], index) => `<button class="tab${index ? '' : ' on'}" data-tab="${id}">${ICONS[id]}<span>${title}</span></button>`
   ).join('');
-  const pages = { main: mainPage, chat: chatPage, look: lookPage, alerts: alertsPage, tippy: tippyPage, ss13: ss13Page, obs: obsPage, settings: settingsPage };
+  const pages = { main: mainPage, chat: chatPage, look: lookPage, alerts: alertsPage, tippy: tippyPage, ss13: ss13Page, obs: obsPage, vrchat: vrchatPage, settings: settingsPage };
   $('pages').innerHTML = TABS.map(
     ([id], index) => `<section class="page" data-page="${id}"${index ? ' hidden' : ''}>${pages[id]()}</section>`
   ).join('');
@@ -820,7 +896,7 @@ function buildControl() {
 /* ---------- what's new & updates ---------- */
 
 const WELCOME_POINTS = [
-  'Чат поверх игры: 10 тем, фильтры, подсветка слов, несколько каналов.',
+  'Чат поверх игры: 17 тем, фильтры, подсветка слов, несколько каналов.',
   'Оповещения о подписках, рейдах, битах, фолловерах и донатах DonationAlerts.',
   'Ссылки для OBS — вкладка «OBS».',
   'Клоун Типпи из StarHorizon по команде из чата — вкладка «Типпи».',
@@ -1198,7 +1274,7 @@ function wireControl() {
     }
     if (dataset.clear) return setSetting(dataset.clear, '');
     if (dataset.swatch) return setSetting(dataset.swatch, dataset.color);
-    if ('retroDemo' in dataset) return api.cmd('demo');
+    if ('retroDemo' in dataset) return setSetting('demo', true);
     if (dataset.cssEditor) return openCssEditor(dataset.cssEditor);
     if (dataset.copy) return copyField(dataset.copy);
     if (dataset.removeChip) return removeChip(dataset.removeChip, Number(dataset.index));
@@ -1217,10 +1293,11 @@ function wireControl() {
   };
 
   $('btn-connect').onclick = () => {
+    // turning the demo off reconnects the channel by itself
+    if (S.demo) return setSetting('demo', false);
     const live = connection.state === 'ok' || connection.state === 'warn';
     api.cmd(live ? 'disconnect' : 'connect');
   };
-  $('btn-demo').onclick = () => api.cmd('demo');
   $('btn-fit').onclick = () => api.fit();
   $('btn-lock').onclick = () => api.lock();
   $('btn-sounds').onclick = () => api.openSounds();
@@ -1296,6 +1373,7 @@ function wireControl() {
     api.tippyTest({ user: L('Тестовый зритель'), text, segments: [{ t: text }] });
   };
   $('tpc-stop').onclick = () => api.tippyControl('stop');
+  $('vrc-test').onclick = () => api.vrcTest($('vrc-test-text').value.trim() || L('Привет из Twitch Chat!'));
   $('tpc-test').onclick = () => {
     const imageUrl = $('tpc-test-image').value.trim();
     const soundUrl = $('tpc-test-sound').value.trim();
@@ -1308,6 +1386,10 @@ function wireControl() {
     tippyMediaBase = base;
   });
   api.tippyRecent().then(renderTippyRecent);
+  if (api.vrcState) {
+    api.vrcState().then(renderVrcState);
+    api.onVrcState(renderVrcState);
+  }
   api.onTippyRecent(renderTippyRecent);
   $('tpc-recent').addEventListener('click', (event) => {
     const button = event.target.closest('[data-ban]');
@@ -1478,7 +1560,7 @@ function renderTippyRecent(list) {
     const thumb = createEl('img', 'tpc-thumb');
     thumb.alt = '';
     if (item.image) thumb.src = tippyMediaUrl(item.image);
-    else thumb.src = 'tippy/down.png';
+    else thumb.src = `${tippyCharacter(S.tp_char).art}down.png`;
     const info = createEl('div', 'tpc-info');
     const time = new Date(item.time).toTimeString().slice(0, 5);
     info.append(createEl('b', '', `${time} · ${item.user}`), createEl('span', '', item.text || ''));
@@ -1735,6 +1817,7 @@ function renderControl() {
         const preview = createEl('div', 'tprev');
         preview.dataset.theme = theme;
         preview.dataset.cv = S.cv;
+        preview.dataset.layout = S.layout;
         preview.dataset.glitch = S.glitch;
         // colorNick reads S.theme, so build the sample as if this theme were selected
         const saved = S.theme;
@@ -1799,6 +1882,7 @@ function renderControl() {
         const mini = createEl('div', 'smini');
         mini.dataset.theme = S.theme;
         mini.dataset.cv = S.cv;
+        mini.dataset.layout = S.layout;
         const shown = style === SAME_AS_ALL ? S.astyle : style;
         mini.append(createAlertPlate(sampleAlert(eventKind(), 'username'), shown));
         const label = style === SAME_AS_ALL ? `${L('Как у всех')} · ${ALERT_STYLE_NAMES[S.astyle] || S.astyle}` : ALERT_STYLE_NAMES[style];

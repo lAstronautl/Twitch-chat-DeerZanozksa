@@ -138,6 +138,7 @@ function addMessage({ name, login, color, emotes, text, action = false, id, tags
   if (splitList(S.ignore).some((word) => word === login || lower.includes(word))) return;
 
   const item = buildMessage({ name, login, color, emotes, text, action, id, tags, channel, highlighted, radio });
+  forwardChatToVrc(name, text, tags);
   chat.append(item);
   if (retroChat()) typeOut(item);
   syncGlass(item);
@@ -162,16 +163,19 @@ function buildMessage({ name, login, color, emotes, text, action = false, id, ta
     if (last === '?' || last === '!') item.dataset.v = last;
   }
 
-  if (S.ts) item.append(createEl('span', 'ts', time || new Date().toTimeString().slice(0, 5)));
-  if (channel && showChannelTag) item.append(createEl('span', 'ts', `#${channel}`));
+  // head: time, channel, badges and nick. Inline view: part of the line; "nick on top" view: a tab above the bubble.
+  const head = createEl('span', 'mh');
+  if (S.ts) head.append(createEl('span', 'ts', time || new Date().toTimeString().slice(0, 5)));
+  if (channel && showChannelTag) head.append(createEl('span', 'ts', `#${channel}`));
+  appendBadges(head, badges);
+  head.append(createEl('span', 'n', name));
   if (tags['reply-parent-display-name']) {
     item.append(createEl('div', 'rp', `↳ ${tags['reply-parent-display-name']}: ${tags['reply-parent-msg-body'] || ''}`));
   }
-  appendBadges(item, badges);
 
   const body = createEl('span', 't');
   appendMessageBody(body, text, emotes, radio ? radio.length : 0);
-  item.append(createEl('span', 'n', name), createEl('span', '', action ? ' ' : ': '), body);
+  item.append(head, createEl('span', 'sep', action ? ' ' : ': '), body);
   colorNick(item);
   return item;
 }
@@ -377,6 +381,7 @@ function startDemo() {
     ['sunny', '#ffb347', L('привет из Новосибирска :)')],
     ['V', '#7dff9c', L('длинное сообщение чтобы проверить перенос строк и как выглядит тема на больших фразах')]
   ];
+  closeSocket();
   clearInterval(demoTimer);
   chat.innerHTML = '';
   let index = 0;
@@ -394,4 +399,33 @@ function startDemo() {
   next();
   demoTimer = setInterval(next, DEMO_INTERVAL);
   setStatus(L('Демо-режим'), 'demo');
+}
+
+// Demo switched off: back to the channel, or an empty chat waiting for one.
+function stopDemo() {
+  clearInterval(demoTimer);
+  chat.innerHTML = '';
+  if (S.channel) connect();
+  else setStatus(L('Введите название канала'), 'off');
+}
+
+/* ---------- VRChat chatbox ---------- */
+
+const VRC_ROLE_ORDER = ['all', 'sub', 'vip', 'mod', 'bc'];
+
+// Real channel messages only (not the demo), from the app's chat window, which runs the whole time.
+function forwardChatToVrc(name, text, tags = {}) {
+  if (!OVERLAY || !S.vrc_on || !S.vrc_chat || S.demo || !api.vrcPush) return;
+  if (S.vrc_cmd && text.trim()[0] === '!') return;
+  const role = VRC_ROLE_ORDER.indexOf(tippyRole(tags));
+  if (role < Math.max(0, VRC_ROLE_ORDER.indexOf(S.vrc_role))) return;
+  const line = String(S.vrc_fmt || '{nick}: {text}')
+    .replace(/\{nick\}/g, name)
+    .replace(/\{text\}/g, text.trim());
+  api.vrcPush({ type: 'chat', text: line });
+}
+
+function forwardAlertToVrc(alert) {
+  if (!OVERLAY || !S.vrc_on || !S.vrc_alerts || !api.vrcPush || !alert) return;
+  api.vrcPush({ type: 'alert', text: `★ ${alert.text || alert.user || ''}` });
 }

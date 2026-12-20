@@ -32,6 +32,7 @@
       "donationalerts.js",
       "updater.js",
       "media-fetch.js",
+      "vrchat.js",
       "ui/**/*",
       "icon.png",
       "icon-small.png",

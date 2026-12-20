@@ -1,8 +1,25 @@
+// themes with light bubbles: nicknames are darkened there instead of lightened
+const LIGHT_THEMES = ['cute', 'sakura', 'clouds', 'kitty', 'candy'];
+
 const DEFAULTS = {
   lang: 'ru',
   channel: '',
+  demo: false, // sample messages in the chat window instead of a channel
+  // VRChat chatbox (OSC): chat lines and alerts above the avatar
+  vrc_on: false,
+  vrc_chat: true,
+  vrc_alerts: true,
+  vrc_fmt: '{nick}: {text}',
+  vrc_role: 'all', // lowest role whose messages go to the chatbox: all | sub | vip | mod
+  vrc_cmd: true, // skip chat commands (messages starting with "!")
+  vrc_lines: 3,
+  vrc_int: 2,
+  vrc_sfx: false,
+  vrc_host: '127.0.0.1',
+  vrc_port: 9000,
   theme: 'transparent',
   cv: 'classic',
+  layout: 'inline', // inline: «nick: text»; stacked: nick tab on top, text below
   fs: 22,
   max: 30,
   life: 0,
@@ -53,6 +70,7 @@ const DEFAULTS = {
   upSkip: '',
   lastSeenVersion: '',
   tp_on: true,
+  tp_char: 'clown',
   tp_cmd: '!типпи, !tippy',
   tp_r_all: true,
   tp_r_sub: true,
@@ -264,7 +282,7 @@ function readableColor(hex) {
     else hue = (r - g) / delta + 4;
     hue *= 60;
   }
-  lightness = S.theme === 'cute' ? Math.min(lightness, 0.5) : Math.max(lightness, 0.62);
+  lightness = LIGHT_THEMES.includes(S.theme) ? Math.min(lightness, 0.5) : Math.max(lightness, 0.62);
   const percent = (value) => Math.round(value * 100);
   return `hsl(${Math.round(hue)},${percent(Math.max(saturation, 0.6))}%,${percent(lightness)}%)`;
 }
@@ -328,6 +346,7 @@ function apply() {
   for (const node of themeRoots) {
     node.dataset.theme = theme;
     node.dataset.cv = S.cv;
+    node.dataset.layout = S.layout;
     node.dataset.glitch = S.glitch;
     setThemeVars(node.style, false);
   }

@@ -258,7 +258,7 @@ body.hid #chat {
   clip-path: polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%);
   animation: nj 4s infinite;
 }
-[data-theme=cyber] .n+span {
+[data-theme=cyber] .sep {
   display: none;
 }
 [data-theme=cyber] .ts {
@@ -479,7 +479,7 @@ body.hid #chat {
 [data-theme=mini] .n {
   font-weight: 600;
 }
-[data-theme=mini] .n+span {
+[data-theme=mini] .sep {
   opacity: .5;
 }
 [data-theme=mini] .msg.ev {
@@ -551,10 +551,10 @@ html[lang=en] {
 [data-theme=ss13] .n {
   font-weight: 700;
 }
-[data-theme=ss13] .n+span {
+[data-theme=ss13] .sep {
   display: none;
 }
-[data-theme=ss13] .act .n+span {
+[data-theme=ss13] .act .sep {
   display: inline;
 }
 [data-theme=ss13] .n::after {
@@ -592,7 +592,8 @@ html[lang=en] {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.65),inset 0 -10px 18px rgba(255,255,255,.07),-1px 0 0 rgba(255,90,130,.35),1px 0 0 rgba(90,200,255,.35),0 8px 24px rgba(0,0,0,.25);
   text-shadow: 0 1px 3px rgba(0,0,0,.55);
 }
-[data-theme=glass] .msg>* {
+[data-theme=glass] .msg>*,
+[data-theme=glass] .msg>.mh>* {
   position: relative;
   z-index: 2;
 }
@@ -632,7 +633,8 @@ html[lang=en] {
   background: linear-gradient(115deg,rgba(255,255,255,.38) 0,rgba(255,255,255,0) 36%),rgba(10,14,28,var(--gt,.35));
   pointer-events: none;
 }
-[data-theme=glass2] .msg>:not(canvas) {
+[data-theme=glass2] .msg>:not(canvas),
+[data-theme=glass2] .msg>.mh>* {
   position: relative;
   z-index: 2;
 }
@@ -1055,27 +1057,21 @@ body.tippy-mode #drag {
   white-space: pre-line;
 }
 
-/* ---------- Alert style: assistant ID card (after the SS14 passenger ID sprite) ---------- */
+/* ---------- Alert style: assistant ID card (pixel Nanotrasen pass, 32×16 sprite scaled up) ---------- */
 .ap.idc {
-  --k: #e0a92a;
   position: relative;
-  display: grid;
-  grid-template-columns: 112px 1fr 34px;
-  align-items: stretch;
-  gap: 14px;
-  width: min(100%, 470px);
-  height: 230px;
+  container-type: inline-size;
+  width: min(100%, 480px);
+  aspect-ratio: 2 / 1;
   margin: 8px auto 10px;
-  padding: 16px 0 16px 16px;
+  padding: 0;
   text-align: left;
-  color: #2a2525;
-  background:
-    linear-gradient(160deg, rgba(255,255,255,.35), transparent 40%),
-    repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 2px, transparent 2px 4px),
-    #d8d0c6;
-  border: 6px solid #2a2525;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 3px #efe9e1, inset 0 -6px 0 3px #b9afa3, 0 10px 26px rgba(0,0,0,.45);
+  background: url('alerts/idcard/pass.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 14px rgba(0,0,0,.45));
   font-family: 'Press Start 2P', 'Share Tech Mono', monospace;
   animation: idcIn .55s cubic-bezier(.25,1.35,.45,1) both;
   transition: transform .5s cubic-bezier(.55,-.25,.75,.4);
@@ -1089,71 +1085,37 @@ body.tippy-mode #drag {
     transform: translateY(calc(-100% - 40px));
   }
 }
-.idc-badge {
-  display: grid;
-  place-items: center;
-  border: 5px solid #2a2525;
-  border-radius: 6px;
-  background: #4a4444;
-  box-shadow: inset 0 0 0 3px #6b6464;
-  color: #f4f1ec;
-  font-size: 64px;
-  text-shadow: 4px 4px 0 #2a2525;
-}
-.idc-fields {
+/* the text window of the sprite: columns 15–27, rows 4–10 */
+.idc-text {
+  position: absolute;
+  left: calc(100% * 15 / 32);
+  top: calc(100% * 4 / 16);
+  width: calc(100% * 13 / 32);
+  height: calc(100% * 7 / 16);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 4px solid #8d8580;
-  border-radius: 6px;
-  background: #b8b0a7;
-}
-.idc-org {
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: #5a5250;
+  gap: 3.2cqw;
+  padding: 0 2cqw;
+  overflow: hidden;
+  color: #d8d7dd;
+  text-shadow: .5cqw .5cqw 0 #3a3a3c;
 }
 .idc-name {
-  overflow: hidden;
-  font-size: 18px;
-  line-height: 1.3;
-  color: #1f1b1b;
+  font-size: 3.4cqw;
+  line-height: 1.35;
   overflow-wrap: anywhere;
-  max-height: 2.6em;
 }
-.idc-job {
-  font-size: 10px;
-  padding-bottom: 6px;
-  border-bottom: 3px solid var(--k);
+.idc-name[data-len='mid'] {
+  font-size: 2.6cqw;
 }
-.idc-event {
-  font-size: 9px;
+.idc-name[data-len='long'] {
+  font-size: 2cqw;
+}
+.idc-pass {
+  font-size: 1.6cqw;
   line-height: 1.6;
-  color: #3e3836;
-}
-.idc-chip {
-  border-left: 5px solid #2a2525;
-  background: repeating-linear-gradient(180deg, var(--k) 0 18px, #2a2525 18px 22px);
-  border-radius: 0 10px 10px 0;
-}
-.idc-sprite {
-  position: absolute;
-  right: 48px;
-  bottom: 10px;
-  width: 75px;
-  height: 36px;
-  image-rendering: pixelated;
-  opacity: .9;
-}
-.idc-no {
-  position: absolute;
-  left: 140px;
-  bottom: 6px;
-  font-size: 8px;
-  color: #6b6464;
+  color: #c9c8ce;
 }
 
 /* ---------- Alert style: Tippy — still picture for previews (the live one walks on .tp-stage) ---------- */
@@ -1173,4 +1135,412 @@ body.tippy-mode #drag {
 .tp-sprite.custom {
   object-fit: contain;
   image-rendering: auto;
+}
+
+/* ======================================================================
+   More chat themes: cute ones and game-inspired ones (own artwork in CSS, no game assets)
+   ====================================================================== */
+
+/* ---------- Сакура: pink petals ---------- */
+[data-theme=sakura] {
+  --font: 'Nunito',sans-serif;
+  --ac: #d94f86;
+}
+[data-theme=sakura] .msg {
+  position: relative;
+  color: #6b3a52;
+  font-weight: 700;
+  padding: 8px 16px 8px 30px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(255,192,214,.55) 0 22px, transparent 23px),
+    linear-gradient(160deg, rgba(255,247,250,.96), rgba(255,228,238,.96));
+  border: 2px solid #ffc4d8;
+  border-radius: 18px 18px 18px 4px;
+  box-shadow: 0 3px 12px rgba(230,110,150,.3);
+  animation: sakuraIn .6s cubic-bezier(.3,1.4,.5,1);
+}
+[data-theme=sakura] .msg::before {
+  content: '🌸';
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  font-size: .8em;
+  animation: sakuraSpin 6s linear infinite;
+}
+[data-theme=sakura] .msg.ev {
+  border-color: #ff8fb7;
+  background: linear-gradient(160deg, rgba(255,233,242,.97), rgba(255,206,224,.97));
+}
+@keyframes sakuraIn {
+  from {
+    opacity: 0;
+    transform: translate(-14px, -10px) rotate(-4deg);
+  }
+}
+@keyframes sakuraSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Облачка: soft sky bubbles ---------- */
+[data-theme=clouds] {
+  --font: 'Nunito',sans-serif;
+  --ac: #3f7fd8;
+}
+[data-theme=clouds] .msg {
+  position: relative;
+  color: #35507a;
+  font-weight: 700;
+  padding: 9px 18px;
+  margin-top: 6px;
+  background: rgba(255,255,255,.95);
+  border-radius: 26px;
+  box-shadow: 0 4px 0 #cfe3ff, 0 6px 16px rgba(80,140,220,.28);
+  animation: cloudIn .7s cubic-bezier(.3,1.5,.5,1);
+}
+/* the bumps on top of the cloud */
+[data-theme=clouds] .msg::before,
+[data-theme=clouds] .msg::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -9px;
+  width: 26px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+}
+[data-theme=clouds] .msg::before {
+  left: 18px;
+}
+[data-theme=clouds] .msg::after {
+  left: 38px;
+  top: -13px;
+  width: 32px;
+  height: 28px;
+}
+[data-theme=clouds] .n::before {
+  content: '☁ ';
+  color: #9cc4ff;
+}
+[data-theme=clouds] .msg.ev {
+  background: #fff8d9;
+  box-shadow: 0 4px 0 #ffe08a, 0 6px 16px rgba(220,170,40,.3);
+}
+@keyframes cloudIn {
+  from {
+    opacity: 0;
+    transform: translateX(30px) scale(.9);
+  }
+}
+
+/* ---------- Котики: cream bubble with ears and paws ---------- */
+[data-theme=kitty] {
+  --font: 'Balsamiq Sans','Nunito',sans-serif;
+  --ac: #e07a3f;
+}
+[data-theme=kitty] .msg {
+  position: relative;
+  margin-top: 12px;
+  color: #6a4a35;
+  padding: 8px 16px;
+  background: #fff6e8;
+  border: 3px solid #f2c79b;
+  border-radius: 16px;
+  box-shadow: 0 3px 0 #e8b27c;
+  animation: pop .45s cubic-bezier(.3,1.6,.5,1);
+}
+/* ears */
+[data-theme=kitty] .msg::before,
+[data-theme=kitty] .msg::after {
+  content: '';
+  position: absolute;
+  top: -13px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 13px solid #f2c79b;
+}
+[data-theme=kitty] .msg::before {
+  left: 14px;
+}
+[data-theme=kitty] .msg::after {
+  left: 40px;
+}
+[data-theme=kitty] .n::before {
+  content: '🐾 ';
+  font-size: .8em;
+}
+[data-theme=kitty] .msg.ev {
+  background: #fff0d6;
+  border-color: #f0a35e;
+}
+
+/* ---------- Конфетка: candy stripes ---------- */
+[data-theme=candy] {
+  --font: 'Nunito',sans-serif;
+  --ac: #e0458b;
+}
+[data-theme=candy] .msg {
+  color: #5a3463;
+  font-weight: 800;
+  padding: 8px 16px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(#fffafc, #fff1f8) padding-box,
+    repeating-linear-gradient(45deg, #ff7eb6 0 8px, #fff 8px 16px, #7fdcc4 16px 24px, #fff 24px 32px) border-box;
+  box-shadow: 0 4px 12px rgba(255,120,180,.3);
+  animation: pop .45s cubic-bezier(.3,1.6,.5,1);
+}
+[data-theme=candy] .n::before {
+  content: '🍬 ';
+  font-size: .8em;
+}
+[data-theme=candy] .msg.ev {
+  background:
+    linear-gradient(#fffbe6, #fff3c4) padding-box,
+    repeating-linear-gradient(45deg, #ffc93c 0 8px, #fff 8px 16px) border-box;
+}
+
+/* ---------- Тёмное фэнтези: ash, embers and faded gold (souls-like mood) ---------- */
+[data-theme=souls] {
+  --font: 'Cormorant SC','Cormorant Garamond',Georgia,serif;
+  --ac: #d9b26a;
+}
+[data-theme=souls] .msg {
+  position: relative;
+  color: #e6ddcc;
+  font-weight: 500;
+  padding: 7px 22px;
+  background:
+    radial-gradient(ellipse at 50% 120%, rgba(255,110,30,.22), transparent 60%),
+    linear-gradient(90deg, transparent, rgba(8,7,6,.9) 12%, rgba(8,7,6,.9) 88%, transparent);
+  border-top: 1px solid rgba(217,178,106,.45);
+  border-bottom: 1px solid rgba(217,178,106,.45);
+  text-shadow: 0 0 6px rgba(0,0,0,.9);
+  animation: soulsIn 1.2s ease-out;
+}
+[data-theme=souls] .n {
+  letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(255,140,40,.55);
+}
+[data-theme=souls] .msg::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffb15a, transparent);
+  animation: soulsEmber 3s ease-in-out infinite;
+}
+[data-theme=souls] .msg.ev {
+  color: #f3d08a;
+  letter-spacing: 1px;
+  background:
+    radial-gradient(ellipse at 50% 120%, rgba(255,170,60,.35), transparent 65%),
+    linear-gradient(90deg, transparent, rgba(12,9,6,.92) 10%, rgba(12,9,6,.92) 90%, transparent);
+}
+@keyframes soulsIn {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    letter-spacing: 3px;
+  }
+}
+@keyframes soulsEmber {
+  50% {
+    opacity: .35;
+  }
+}
+
+/* ---------- Северная сага: dark bar, thin frost lines, diamonds (nordic RPG mood) ---------- */
+[data-theme=nordic] {
+  --font: 'Philosopher','Cormorant Garamond',Georgia,serif;
+  --ac: #e9eef2;
+}
+[data-theme=nordic] .msg {
+  position: relative;
+  color: #d9dde0;
+  padding: 7px 26px;
+  background: linear-gradient(90deg, transparent, rgba(10,12,14,.82) 14%, rgba(10,12,14,.82) 86%, transparent);
+  border-top: 1px solid rgba(233,238,242,.55);
+  border-image: linear-gradient(90deg, transparent, rgba(233,238,242,.7), transparent) 1;
+  border-bottom: 1px solid;
+  text-shadow: 0 1px 3px #000;
+  animation: nordicIn .8s ease-out;
+}
+/* the little diamonds on the line ends */
+[data-theme=nordic] .msg::before,
+[data-theme=nordic] .msg::after {
+  content: '◆';
+  position: absolute;
+  top: 50%;
+  font-size: 9px;
+  color: #c8d4dc;
+  transform: translateY(-50%);
+}
+[data-theme=nordic] .msg::before {
+  left: 8px;
+}
+[data-theme=nordic] .msg::after {
+  right: 8px;
+}
+[data-theme=nordic] .n {
+  letter-spacing: .5px;
+}
+[data-theme=nordic] .msg.ev {
+  color: #fff;
+  background: linear-gradient(90deg, transparent, rgba(30,44,58,.88) 14%, rgba(30,44,58,.88) 86%, transparent);
+}
+@keyframes nordicIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---------- Пиксель-RPG: classic blue dialog box ---------- */
+[data-theme=jrpg] {
+  --font: 'Press Start 2P','Share Tech Mono',monospace;
+  --ac: #ffe066;
+}
+[data-theme=jrpg] .msg {
+  color: #fff;
+  font-size: .62em;
+  line-height: 1.8;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #2e4fd0, #10207a);
+  border: 3px solid #fff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px #1a1a3a, 4px 4px 0 3px rgba(0,0,0,.45);
+  text-shadow: 2px 2px 0 #0a0f3a;
+  animation: jrpgIn .25s steps(4);
+}
+[data-theme=jrpg] .n::before {
+  content: '▶ ';
+  color: #fff;
+  animation: jrpgBlink 1s steps(1) infinite;
+}
+[data-theme=jrpg] .msg.ev {
+  background: linear-gradient(180deg, #a23bd1, #4a1270);
+}
+@keyframes jrpgIn {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes jrpgBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ======================================================================
+   Message layout. Inline (default): «nick: text» in one line, the head is just part of it.
+   Stacked: the nick (with time and badges) is a small tab on top of the bubble, the text below.
+   The tab takes the bubble's own background and border, so it fits every theme.
+   ====================================================================== */
+.mh {
+  display: contents;
+}
+[data-layout=stacked] .msg:not(.ev) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 1.05em;
+}
+/* bubbles that clip their edges: the tab stays inside, as the first line */
+:is([data-theme=cyber], [data-theme=glass], [data-theme=glass2], [data-theme=ss13])[data-layout=stacked] .msg:not(.ev) {
+  margin-top: 0;
+}
+:is([data-theme=cyber], [data-theme=glass], [data-theme=glass2], [data-theme=ss13])[data-layout=stacked] .msg:not(.ev) > .mh {
+  margin: 0 0 .15em;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+[data-layout=stacked] .msg:not(.ev) > .mh {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  order: -1; /* above the reply line and the SS13 radio prefix */
+  flex-shrink: 0;
+  width: max-content;
+  max-width: calc(100vw - 3em);
+  /* lifted over the bubble's top edge; in the normal flow, so a short message still widens to fit the nick */
+  margin: -1.25em 0 0 -.2em;
+  padding: 1px 10px;
+  overflow: hidden;
+  font-size: .78em;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: inherit;
+  border: inherit;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.18);
+}
+[data-layout=stacked] .msg:not(.ev) > .mh .n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-layout=stacked] .msg:not(.ev) > .mh .ts,
+[data-layout=stacked] .msg:not(.ev) > .mh .b {
+  margin-right: 0;
+}
+[data-layout=stacked] .msg:not(.ev) > .sep {
+  display: none;
+}
+[data-layout=stacked] .msg:not(.ev) > .t {
+  display: block;
+}
+/* reply line stays above the text, under the tab */
+[data-layout=stacked] .msg:not(.ev) > .rp {
+  padding-top: .2em;
+}
+
+/* themes without a bubble (a line of text or a strip): a small dark tab so the nick stays readable */
+:is([data-theme=transparent], [data-theme=mini], [data-theme=term], [data-theme=ss13], [data-theme=souls], [data-theme=nordic], [data-theme=cyber])[data-layout=stacked] .msg:not(.ev) > .mh {
+  background: rgba(8,8,12,.62);
+  border: 0;
+  border-radius: 6px;
+}
+:is([data-theme=transparent], [data-theme=mini])[data-layout=stacked] .msg:not(.ev) > .mh {
+  margin-left: 0;
+}
+
+/* theme decorations that sat where the tab now is */
+[data-theme=kitty][data-layout=stacked] .msg::before {
+  left: auto;
+  right: 44px;
+}
+[data-theme=kitty][data-layout=stacked] .msg::after {
+  left: auto;
+  right: 18px;
+}
+[data-theme=clouds][data-layout=stacked] .msg::before {
+  left: auto;
+  right: 58px;
+}
+[data-theme=clouds][data-layout=stacked] .msg::after {
+  left: auto;
+  right: 22px;
+}
+[data-theme=sakura][data-layout=stacked] .msg:not(.ev) {
+  padding-left: 16px;
+}
+[data-theme=sakura][data-layout=stacked] .msg:not(.ev)::before {
+  left: auto;
+  right: 8px;
+}
+[data-theme=jrpg][data-layout=stacked] .msg:not(.ev) > .mh {
+  border-radius: 4px;
+  font-size: 1em;
 }

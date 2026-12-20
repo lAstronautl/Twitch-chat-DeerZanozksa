@@ -22,12 +22,14 @@ const { createTwitchAuth } = require('./twitch');
 const { createDonationAlerts } = require('./donationalerts');
 const { createUpdater } = require('./updater');
 const { createMediaFetcher } = require('./media-fetch');
+const { createVrcBridge } = require('./vrchat');
 
 const UI_DIR = path.join(__dirname, 'ui');
 const UI_PAGE = path.join(UI_DIR, 'index.html');
 const CONTROL_PAGE = path.join(UI_DIR, 'control.html');
 const MIN_SIZE = { width: 200, height: 150 };
 const ALERTS_MIN_SIZE = { width: 540, height: 320 };
+const BOUNDS_SAVE_DELAY = 500;
 const KEEP_ON_TOP_INTERVAL = 3000;
 const ALERT_TEST_DELAY = 1500;
 
@@ -49,11 +51,12 @@ let twitch = null;
 let donations = null;
 let updater = null;
 let mediaFetcher = null;
+let vrc = null;
 const tippyRecent = [];
 const TIPPY_RECENT_LIMIT = 20;
 let firstRun = false;
 let updateNotified = '';
-let clickThrough = false;
+let clickThrough = true; // the chat and alert windows let clicks through from the start (Ctrl+Alt+C to move them)
 let quitting = false;
 let autostartApplied = false;
 let lastStatus = { text: '', state: 'off' };
@@ -124,7 +127,21 @@ function createFloatingWindow({ boundsFile, defaults, minSize, query }) {
   window.setAlwaysOnTop(true, 'screen-saver');
   window.loadFile(UI_PAGE, { query });
   window.on('moved', () => keepInsideWorkArea(window));
-  window.on('close', () => saveBounds(boundsFile, window));
+  // remember size and position as soon as they change, not only on a clean close (crash, update, Windows logoff)
+  let saveTimer;
+  const saveSoon = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (!window.isDestroyed()) saveBounds(boundsFile, window);
+    }, BOUNDS_SAVE_DELAY);
+  };
+  window.on('resize', saveSoon);
+  window.on('move', saveSoon);
+  window.on('close', () => {
+    clearTimeout(saveTimer);
+    saveBounds(boundsFile, window);
+  });
+  window.setIgnoreMouseEvents(clickThrough, { forward: true });
   return window;
 }
 
@@ -183,7 +200,6 @@ function openAlerts() {
     query: { alerts: '1' }
   });
   const window = alerts;
-  window.setIgnoreMouseEvents(clickThrough, { forward: true });
   window.on('closed', () => {
     if (alerts === window) alerts = null;
   });
@@ -423,8 +439,10 @@ function registerConfigIpc() {
     event.returnValue = config;
   });
   ipcMain.on('savecfg', (event, json) => {
+    const vrcWasOn = Boolean(config.vrc_on);
     try {
       config = JSON.parse(json);
+      if (vrc && vrcWasOn && !config.vrc_on) vrc.reset();
       writeJson(paths.config, json);
     } catch (error) {
       log(error);
@@ -493,6 +511,10 @@ function registerWindowIpc() {
 
 function registerAlertIpc() {
   ipcMain.handle('alertWin', toggleAlerts);
+  // VRChat chatbox: lines and alerts from the chat window, a test from the control window
+  ipcMain.on('vrc:push', (_event, entry) => vrc && vrc.push(entry));
+  ipcMain.on('vrc:test', (_event, text) => vrc && vrc.test(String(text || '')));
+  ipcMain.handle('vrc:state', () => (vrc ? vrc.state() : null));
   ipcMain.handle('alertWinState', () => isAlive(alerts));
   ipcMain.handle('alert', (_event, alert) => relayAlert(alert) || obsServer.hasAlertViewer());
   ipcMain.on('alertFwd', (_event, alert) => obsServer.broadcast('alert', JSON.stringify(alert)));
@@ -669,6 +691,10 @@ function start() {
     allowPrivate: process.env.TWITCHCHAT_MEDIA_ALLOW_PRIVATE === '1'
   });
   updater = createUpdater({ log, onState: onUpdateState, isEnabled: () => config.upAuto !== false });
+  vrc = createVrcBridge({ log, getConfig: () => config });
+  vrc.onState((state) => {
+    if (isAlive(control)) control.webContents.send('vrc:state', state);
+  });
   obsServer = createObsServer({
     uiDir: UI_DIR,
     library: sounds,

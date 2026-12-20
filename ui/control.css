@@ -1114,3 +1114,15 @@ ul.notes li {
 .tpc-err {
   color: #ff8a8a;
 }
+
+.vrc-last {
+  min-height: 3.2em;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0,0,0,.35);
+  color: #e8e6f0;
+  font: 13px/1.4 Inter, 'Segoe UI', sans-serif;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

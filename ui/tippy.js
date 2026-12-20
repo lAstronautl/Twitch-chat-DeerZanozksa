@@ -9,7 +9,13 @@ const TIPPY_WADDLE_INTERVAL = 0.5; // seconds per step
 const TIPPY_QUEUE_LIMIT = 10;
 const TIPPY_STEP_GAIN = 0.45; // the game plays steps 7 dB quieter
 const TIPPY_ART = 'tippy/';
-const CUSTOM_SOUND_LIMIT = 10000; // a viewer's sound plays once, at most 10 s
+// Characters from StarHorizon: the SS14 clown (Tippy) and the Frontier cat (NFTippy, meows instead of footsteps).
+const TIPPY_CHARACTERS = {
+  clown: { art: 'tippy/', steps: ['tippy/clownstep1.ogg', 'tippy/clownstep2.ogg'] },
+  cat: { art: 'tippy/cat/', steps: ['tippy/cat/cat_meow.ogg'] }
+};
+const tippyCharacter = (name) => TIPPY_CHARACTERS[name] || TIPPY_CHARACTERS.clown;
+const CUSTOM_SOUND_LIMIT = 3000; // a viewer's step sound is cut after 3 s so long files do not pile up
 let tippyMediaBase = 'tippy-media/'; // where custom Tippy pictures/sounds are served from (set by startTippyPage)
 const tippyMediaUrl = (name) => (name ? `${tippyMediaBase}${encodeURIComponent(name)}` : '');
 
@@ -165,7 +171,7 @@ class TippyStage {
     this.actor.hidden = true;
     this.root.append(this.actor);
 
-    this.steps = [1, 2].map((index) => `${TIPPY_ART}clownstep${index}.ogg`);
+    this.character = tippyCharacter(S.tp_char);
     this.tick = this.tick.bind(this);
   }
 
@@ -190,7 +196,9 @@ class TippyStage {
     else this.text.textContent = tip.text || '';
     this.speakTime = tip.speakTime || tippySpeakTime(tip.text || this.text.textContent);
     this.bubbleEmpty = !(tip.text || (tip.segments && tip.segments.length) || (this.showNick() && tip.user));
-    // custom Tippy: the viewer's picture replaces the clown in every pose; their sound plays once when it speaks
+    // custom Tippy: the viewer's picture replaces the clown in every pose; their sound replaces the footsteps
+    // (like the game's FootstepModifier: NFTippy meows on every step)
+    this.character = tippyCharacter(tip.character || S.tp_char);
     this.customImage = tippyMediaUrl(tip.image);
     this.customSound = tippyMediaUrl(tip.sound);
     this.sprite.classList.toggle('custom', Boolean(this.customImage));
@@ -216,25 +224,11 @@ class TippyStage {
       this.rotation = 0;
       this.setSprite('down');
       this.bubble.hidden = this.bubbleEmpty;
-      this.playCustomSound();
     } else if (state === 'hiding') {
       this.remaining = TIPPY_SLIDE_TIME;
       this.setSprite('right');
       this.bubble.hidden = true;
-      this.stopCustomSound();
     }
-  }
-
-  playCustomSound() {
-    this.stopCustomSound();
-    // the viewer's sound follows the Tippy volume even when the clown's footsteps are switched off
-    const volume = S.tp_vol / 100;
-    if (!this.customSound || !this.sound || volume <= 0) return;
-    const audio = new Audio(this.customSound);
-    audio.volume = Math.min(1, volume);
-    audio.play().catch(() => {});
-    this.customAudio = audio;
-    this.customAudioTimer = setTimeout(() => this.stopCustomSound(), CUSTOM_SOUND_LIMIT);
   }
 
   stopCustomSound() {
@@ -246,7 +240,7 @@ class TippyStage {
   }
 
   setSprite(name) {
-    const src = this.customImage || `${TIPPY_ART}${name}.png`;
+    const src = this.customImage || `${this.character.art}${name}.png`;
     if (!this.sprite.src.endsWith(src)) this.sprite.src = src;
   }
 
@@ -297,11 +291,19 @@ class TippyStage {
   footstep() {
     const volume = this.volume();
     if (!this.sound || volume <= 0) return;
-    const audio = new Audio(this.steps[Math.floor(Math.random() * this.steps.length)]);
+    const steps = this.character.steps;
+    const src = this.customSound || steps[Math.floor(Math.random() * steps.length)];
+    const audio = new Audio(src);
     audio.volume = Math.min(1, volume * TIPPY_STEP_GAIN);
     audio.preservesPitch = false;
     audio.playbackRate = 0.9 + Math.random() * 0.2; // the game's 0.1 pitch variation
     audio.play().catch(() => {});
+    if (this.customSound) {
+      // a viewer's file may be long: one step sound at a time, each cut after a few seconds
+      this.stopCustomSound();
+      this.customAudio = audio;
+      this.customAudioTimer = setTimeout(() => this.stopCustomSound(), CUSTOM_SOUND_LIMIT);
+    }
   }
 
   clear() {
